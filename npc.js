@@ -28,7 +28,7 @@ const SUIT = [0x1d2433, 0x2a2d33, 0x191919, 0x34394a];
 const CASUAL = [0xc8402e, 0xe0b23a, 0x3a7a4a, 0x3a5aa8, 0xeeeeee, 0x7a4a8a, 0xd87aa0, 0x5a6a6a];
 const COAT = [0xb89a72, 0x8a8478, 0x5a5048, 0x2c2c30, 0x7a3a2a];
 
-function look(type) {
+export function look(type) {
   const L = { skin: pick(SKIN), hair: pick(HAIR), scale: rand(0.93, 1.07), speed: Math.random() < 0.15 ? rand(1.6, 1.9) : rand(0.95, 1.6) };   // 15% は急ぎ足
   if (type === 'suit') Object.assign(L, { top: pick(SUIT), bottom: null, bag: Math.random() < 0.6 ? 'brief' : null });
   else if (type === 'coat') Object.assign(L, { top: pick(COAT), coat: true, bottom: pick([0x222222, 0x3a3030, L.skin]), bag: Math.random() < 0.5 ? 'brief' : null });
@@ -40,7 +40,7 @@ function look(type) {
   return L;
 }
 
-function makePerson(lk, opts = {}) {
+export function makePerson(lk, opts = {}) {
   const G = geos();
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
@@ -63,11 +63,11 @@ function makePerson(lk, opts = {}) {
   if (lk.bag === 'back') { const b = new THREE.Mesh(G.bag, lam(pick([0x222222, 0x8a2a2a, 0x2a4a8a]))); b.position.set(0, hip + 0.32, -0.19); body.add(b); }
   if (lk.bag === 'brief') { const b = new THREE.Mesh(G.brief, lam(0x2a1e16)); b.position.set(0, -0.62, 0.02); armR.add(b); }
   const phone = new THREE.Mesh(G.phone, bas(0xbfe0ff)); phone.position.set(0, hip + 0.5, 0.22); phone.rotation.x = -0.6; phone.visible = false; body.add(phone);
-  return { root, body, legL, legR, armL, armR, phone, head };
+  return { root, body, legL, legR, armL, armR, phone, head, baseSY: body.scale.y };
 }
 
 // ===== ナビゲーション =====
-function navOK(L, x, z) {
+export function navOK(L, x, z) {
   if (x < 0 || z < 0 || x >= L.W || z >= L.Hh) return false;
   const i = z * L.W + x, tt = L.t[i];
   if (tt === FLOOR) return !L.block[i] && !L.navBlock[i];
@@ -83,7 +83,7 @@ function canStep(L, x, z, nx, nz) {
   if (bw) return isEntry(L.wells[L.well[ib]], nx, nz, x - nx, z - nz);
   return isEntry(L.wells[L.well[ia]], x, z, nx - x, nz - z);
 }
-const zoneOf = (L, x, z) => { const i = Math.floor(z) * L.W + Math.floor(x); return isWellT(L.t[i]) ? L.well[i] + 1 : 0; };
+export const zoneOf = (L, x, z) => { const i = Math.floor(z) * L.W + Math.floor(x); return isWellT(L.t[i]) ? L.well[i] + 1 : 0; };
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function bfs(L, sx, sz, gx, gz) {
   if (!navOK(L, gx, gz)) return null;
@@ -116,7 +116,7 @@ function losNav(L, a, b) {
   }
   return true;
 }
-function makePath(L, fx, fz, tx, tz) {
+export function makePath(L, fx, fz, tx, tz) {
   const cells = bfs(L, Math.floor(fx), Math.floor(fz), Math.floor(tx), Math.floor(tz));
   if (!cells) return null;
   const pts = cells.map(([x, z]) => ({ x: x + 0.5, z: z + 0.5 }));
@@ -215,7 +215,48 @@ function respawn(L, n, P) {
   const p = pick(portals);
   if (Math.hypot(p.x - P.x, p.z - P.z) < 3) { n.timer = 1; return; }
   n.x = p.x; n.z = p.z; n.p.root.visible = true; n.mode = 'walk';
+  resetNPC(n);
   chooseGoal(L, n);
+}
+function resetNPC(n) {
+  n.hp = undefined; n.fleeing = false; n.fall = 0; n.hitBy = false; n.pose = null; n.role = null; n.robbed = false;
+  n.stagT = 0; n.kbT = 0;
+  if (n.marker) { n.p.root.remove(n.marker); n.marker = null; }
+}
+
+// 台本で動かす人(困っている人・絡む人など)を足す
+export function newNPC(L, lk, x, z, yaw, extra = {}) {
+  const p = makePerson(lk, extra.opts || {});
+  const n = { p, lk, odd: null, x, z, y: 0, yaw, speed: lk.speed, phase: Math.random() * 6, path: null, pi: 0, mode: 'script', timer: 0, goal: null, moving: 0, ...extra };
+  delete n.opts;
+  L.npcs.push(n); L.group.add(p.root);
+  return n;
+}
+// 殴られた・ぶつかられた。'hit' | 'down' | false を返す
+export function hitNPC(L, n, dmg, dx, dz, force = 3.2) {
+  if (n.mode === 'gone' || n.mode === 'down' || n.mode === 'getup') return false;
+  const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  n.kbx = dx * force; n.kbz = dz * force; n.kbT = 0.28;
+  n.yaw = Math.atan2(-dx, -dz);
+  n.hp = (n.hp ?? 1) - dmg; n.hitBy = true;
+  n.p.phone.visible = false;
+  if (n.hp > 0) { n.stagT = 0.45; return 'hit'; }
+  if (n.goal && n.goal.poi) n.goal.poi.busy = null;
+  n.goal = null; n.path = null; n.mode = 'down';
+  n.timer = n.downT ?? (n.odd ? 1.4 : rand(6, 9));
+  n.kbx *= 1.4; n.kbz *= 1.4;
+  return 'down';
+}
+// 起き上がったら、プレイヤーから遠い出入り口へ走って逃げる
+export function fleeFrom(L, n, P) {
+  const ps = L.portals.filter((p) => p.active() && !p.train && !p.odd)
+    .sort((a, b) => Math.hypot(b.x - P.x, b.z - P.z) - Math.hypot(a.x - P.x, a.z - P.z));
+  for (const p of ps.slice(0, 4)) {
+    const path = makePath(L, n.x, n.z, p.x, p.z);
+    if (path) { n.goal = { portal: p }; n.path = path; n.pi = 1; n.mode = 'walk'; n.fleeing = true; n.pose = null; return true; }
+  }
+  n.mode = 'idle'; n.timer = 2; n.pose = null;
+  return false;
 }
 
 export function updateNPCs(L, dt, P, view, events) {
@@ -236,7 +277,7 @@ export function updateNPCs(L, dt, P, view, events) {
   }
   for (const n of L.npcs) {
     const dxp = P.x - n.x, dzp = P.z - n.z, dp = Math.hypot(dxp, dzp);
-    n.moving = 0;
+    if (n.mode !== 'script') n.moving = 0;
     if (n.mode === 'gone') {
       n.timer -= dt;
       if (n.timer <= 0) {
@@ -252,8 +293,26 @@ export function updateNPCs(L, dt, P, view, events) {
       }
       continue;
     }
-    if (n.odd === 'vanisher' && dp < 5.5) { vanish(n, rand(5, 15)); continue; }
-    if (n.mode === 'follow') {
+    if (n.stagT > 0) n.stagT -= dt;
+    if (n.kbT > 0) {
+      n.kbT -= dt;
+      const nx = n.x + n.kbx * dt, nz = n.z + n.kbz * dt;
+      if (navOK(L, Math.floor(nx), Math.floor(nz)) && zoneOf(L, nx, nz) === zoneOf(L, n.x, n.z)) { n.x = nx; n.z = nz; }
+    }
+    const downish = n.mode === 'down' || n.mode === 'getup';
+    if (n.odd === 'vanisher' && dp < 5.5 && !downish) { vanish(n, rand(5, 15)); continue; }
+    if (n.mode === 'down') {
+      n.timer -= dt;
+      if (n.timer <= 0) { n.mode = 'getup'; n.timer = 0.9; }
+    } else if (n.mode === 'getup') {
+      n.timer -= dt;
+      if (n.timer <= 0) {
+        if (n.odd && n.odd !== 'guard') { vanish(n, rand(20, 40)); continue; }
+        if (n.onGetUp) n.onGetUp(n); else fleeFrom(L, n, P);
+      }
+    } else if (n.mode === 'script') {
+      /* troubles.js / main.js が動かす */
+    } else if (n.mode === 'follow') {
       const lookDot = (-dxp * view.fx + -dzp * view.fz) / (dp || 1);
       if (dp < 3.5) { vanish(n, rand(20, 40)); continue; }
       n.yaw = Math.atan2(dxp, dzp);
@@ -282,7 +341,7 @@ export function updateNPCs(L, dt, P, view, events) {
       }
       if (n.timer <= 0 && n.mode === 'idle') { n.p.phone.visible = false; chooseGoal(L, n); }
     } else if (n.mode === 'walk') {
-      const done = stepPath(L, n, dt, n.speed);
+      const done = n.stagT > 0 ? false : stepPath(L, n, dt, n.speed * (n.fleeing ? 1.9 : 1));
       if (done) {
         const g = n.goal || {};
         if (g.portal) { if (g.portal.train && g.portal.active() === false) chooseGoal(L, n); else vanish(n, rand(2, 10)); }
@@ -346,14 +405,39 @@ export function updateNPCs(L, dt, P, view, events) {
     n.p.armL.rotation.x = -sw * 0.45; n.p.armR.rotation.x = sw * 0.45;
     if (n.p.phone.visible) { n.p.armR.rotation.x = -1.1; n.p.armL.rotation.x = -0.9; }
     n.p.body.position.y = n.moving ? Math.abs(Math.cos(n.phase)) * 0.03 : 0;
+    // ポーズ(台本の人)
+    let lean = 0;
+    const pz = n.pose, t = n.phase + performance.now() / 1000;
+    if (pz === 'cower') { n.p.armL.rotation.x = -2.3; n.p.armR.rotation.x = -2.1; lean = 0.3; }
+    else if (pz === 'taunt') { n.p.armR.rotation.x = -1.3 + Math.sin(t * 5) * 0.35; n.p.armL.rotation.x = Math.sin(t * 2) * 0.2; lean = 0.12; }
+    else if (pz === 'windup') { n.p.armR.rotation.x = -2.9; n.p.armL.rotation.x = -0.6; lean = -0.15; }
+    else if (pz === 'punch') { n.p.armR.rotation.x = -1.6; n.p.armL.rotation.x = 0.3; lean = 0.3; }
+    else if (pz === 'search') { lean = 0.45; n.p.armL.rotation.x = -0.5; n.p.armR.rotation.x = -0.4; }
+    else if (pz === 'beg') { n.p.armL.rotation.x = -1.2; n.p.armR.rotation.x = -1.2; lean = 0.2; }
+    else if (pz === 'handsup') { n.p.armL.rotation.x = -3.0; n.p.armR.rotation.x = -3.0; lean = -0.05; }
+    else if (pz === 'chase') { n.p.armL.rotation.x = -1.5 + sw * 0.2; n.p.armR.rotation.x = -1.5 - sw * 0.2; lean = 0.25; }
+    if (pz === 'sit') {
+      n.p.legL.rotation.x = n.p.legR.rotation.x = -1.45;
+      n.p.body.position.y = -0.74 * n.p.body.scale.x; lean = -0.1;
+      n.p.armL.rotation.x = 0.4; n.p.armR.rotation.x = -0.8;
+    }
+    if (n.stagT > 0) lean -= 0.5 * Math.min(0.45, n.stagT);
+    const ft = n.mode === 'down' ? 1 : 0;
+    n.fall = (n.fall || 0) + (ft - (n.fall || 0)) * Math.min(1, dt * (ft ? 9 : 3));
+    n.p.body.rotation.x = n.fall > 0.02 ? -n.fall * 1.5 : lean;
+    // 低いシャッターの下ではかがむ
+    let duck = 0;
+    for (const b of L.lowBars || []) if (Math.abs(n.x - b.x) < b.hx + 0.3 && Math.abs(n.z - b.z) < b.hz + 0.5) duck = 1;
+    n.duck = (n.duck || 0) + (duck - (n.duck || 0)) * Math.min(1, dt * 10);
+    n.p.body.scale.y = n.p.baseSY * (1 - 0.45 * n.duck);
   }
 }
-function vanish(n, t) {
+export function vanish(n, t) {
   if (n.goal && n.goal.poi) n.goal.poi.busy = null;
   n.goal = null; n.mode = 'gone'; n.timer = t; n.p.root.visible = false; n.path = null;
 }
-function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
-function stepPath(L, n, dt, speed) {
+export function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+export function stepPath(L, n, dt, speed) {
   if (!n.path || n.pi >= n.path.length) return true;
   const wp = n.path[n.pi];
   const dx = wp.x - n.x, dz = wp.z - n.z, d = Math.hypot(dx, dz);

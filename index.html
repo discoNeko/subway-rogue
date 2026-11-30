@@ -43,6 +43,28 @@
   #wtb{background:linear-gradient(90deg,#2d8cff,#7fd3ff)}
   #yen{font-size:20px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
   #boost{font-size:12px;color:#7dffb0;height:14px}
+  #yen small{font-size:11px;font-weight:500;color:#8fd0ff}
+  #mmb{background:linear-gradient(90deg,#ffb030,#ff5a3a)}
+  #combo{font-size:12px;color:#ffd54a;height:14px;font-weight:700}
+  #wanted{font-size:12px;color:#ccc;margin-top:3px;letter-spacing:.05em}
+  #wanted b{color:#ffcf3a}
+  #inv{margin-top:6px;font-size:11px;pointer-events:auto}
+  #inv div{padding:2px 5px;margin:2px 0;border-radius:3px;background:rgba(255,255,255,.06);border:1px solid transparent;color:#ddd}
+  #inv div.known{color:#9fe8b8}
+  #inv div.sel{border-color:#ffd54a;background:rgba(255,213,74,.15)}
+  #inv small{opacity:.6;font-size:10px}
+  #wanted.hot b{color:#ff4040;animation:blink .6s steps(2) infinite}
+  @keyframes blink{50%{opacity:.35}}
+  #speedfx{position:fixed;inset:-10%;pointer-events:none;opacity:0;z-index:2;
+    background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 5deg,rgba(255,255,255,.22) 5deg 5.6deg);
+    -webkit-mask-image:radial-gradient(circle,transparent 38%,#000 78%);mask-image:radial-gradient(circle,transparent 38%,#000 78%)}
+  #hurtfx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(transparent 40%,rgba(200,0,0,.75) 110%)}
+  .act{position:absolute;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(10,14,20,.7);
+    color:#fff;font-size:12px;font-weight:700;z-index:7;padding:0}
+  #btnJump{right:14px;bottom:calc(90px + env(safe-area-inset-bottom))}
+  #btnAtk{right:90px;bottom:calc(14px + env(safe-area-inset-bottom))}
+  #btnSlide{right:90px;bottom:calc(90px + env(safe-area-inset-bottom))}
+  body.is-touch #prompt{bottom:170px}
   #map{position:fixed;right:16px;top:14px;width:200px;height:200px;background:rgba(5,8,12,.75);
     border:1px solid #333;border-radius:4px;pointer-events:none;transition:all .2s}
   #map.big{width:440px;height:440px}
@@ -105,9 +127,15 @@
   <div id="floor">B1F<small>/ B10F</small></div>
   <div id="station">—</div>
   <div class="bar"><span>水分</span><div><i id="wtb"></i></div></div>
+  <div class="bar"><span>勢い</span><div><i id="mmb"></i></div></div>
   <div id="yen">¥300</div>
   <div id="boost"></div>
+  <div id="combo"></div>
+  <div id="wanted"></div>
+  <div id="inv"></div>
 </div>
+<div id="speedfx"></div>
+<div id="hurtfx"></div>
 <div id="mission" class="hidden"></div>
 <canvas id="map" class="hidden" width="440" height="440"></canvas>
 <div id="prompt" class="hidden"></div>
@@ -124,7 +152,12 @@
     <div class="keys pckeys">
       <span><kbd>W A S D</kbd></span><span>移動</span>
       <span><kbd>マウス</kbd> / <kbd>← →</kbd></span><span>視点(画面クリックでマウス固定)</span>
-      <span><kbd>Shift</kbd></span><span>押している間だけ歩く(普段は小走り)</span>
+      <span><kbd>Shift</kbd></span><span>押している間だけ歩く(普段は小走り。走り続けると加速)</span>
+      <span><kbd>Space</kbd></span><span>ジャンプ(走りながらでダッシュジャンプ:改札を飛び越えられる)</span>
+      <span><kbd>C</kbd></span><span>スライディング(低いシャッターをくぐる・人をなぎ倒す)</span>
+      <span><kbd>左クリック</kbd> / <kbd>J</kbd></span><span>殴る</span>
+      <span><kbd>E</kbd></span><span>話す・渡す / 目の前の人をカツアゲ(手配度↑)</span>
+      <span><kbd>Q</kbd> / <kbd>Tab</kbd></span><span>拾った缶を飲む / 選ぶ(中身は飲むまで不明。ラベルは信用するな)</span>
       <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>自販機の前で購入</span>
       <span><kbd>F</kbd></span><span>構内図の前で地図に書き写す</span>
       <span><kbd>M</kbd></span><span>マップ拡大</span>
@@ -132,6 +165,9 @@
     <div class="keys touchkeys">
       <span><kbd>左下をドラッグ</kbd></span><span>移動(大きく倒すと小走り)</span>
       <span><kbd>右側をドラッグ</kbd></span><span>視点</span>
+      <span><kbd>ジャンプ</kbd><kbd>スライド</kbd><kbd>攻撃</kbd></span><span>右下のボタン</span>
+      <span><kbd>右下の表示をタップ</kbd></span><span>話す・渡す・カツアゲ</span>
+      <span><kbd>左上の缶をタップ</kbd></span><span>選ぶ/もう一度タップで飲む</span>
       <span><kbd>商品をタップ</kbd></span><span>自販機の前で購入</span>
       <span><kbd>右下の表示をタップ</kbd></span><span>構内図の前で地図に書き写す</span>
       <span><kbd>地図</kbd></span><span>マップ拡大(横持ち推奨)</span>
@@ -144,6 +180,9 @@
   <div id="lookZone"></div>
   <div id="stickBase"><div id="stickKnob"></div></div>
   <button id="btnMap">地図</button>
+  <button id="btnJump" class="act">ジャンプ</button>
+  <button id="btnSlide" class="act">スライド</button>
+  <button id="btnAtk" class="act">攻撃</button>
 </div>
 <script type="module" src="main.js"></script>
 </body>

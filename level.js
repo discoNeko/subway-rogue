@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as PR from './props.js';
 import {
   WALL, FLOOR, TRACK, DOWN, UP, VOID, DEPTH, GOAL, DIRS, Z, CH_OF, LINES, STATIONS, anomalyOf, glitch,
-  tAt, inb, wellLocal, isEntry, wallRuns, rand, randi, pick, clamp,
+  tAt, inb, wellLocal, isEntry, wallRuns, rand, randi, pick, clamp, shuffle,
 } from './grid.js';
 import { layoutFloor } from './layout.js';
 import { planFloor, buildDescents } from './descents.js';
@@ -82,6 +82,7 @@ export function buildLevel(f, scene, prev) {
     obstacles: [], vendings: [], coins: [], portals: [], pois: [], trains: [], leds: [], clocks: [], walkways: [],
     escalators: [], flickers: [], events: [], explored: new Uint8Array(G.W * G.Hh), mapDirty: true, chimeSpots: [], triggers: [],
     blockNames: G.placed, blockRects: G.occupied.filter((r) => r.id), vendItems: ITEMS, swings: [], mapBoards: [], goalMarks: [], boardRedraws: [],
+    lowBars: [], wetZones: [],
   };
   const usedLabels = new Set(G.wells.map((w) => w.label).filter(Boolean));
   let exN = 1;
@@ -260,6 +261,8 @@ export function buildLevel(f, scene, prev) {
   if (G.spawn) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) mark(Math.floor(G.spawn.x) + dx, Math.floor(G.spawn.z) + dz);
   // 券売機・窓口の前など、ブロックが空けておきたい範囲
   for (const c of G.clear) for (let z = c.z0; z < c.z0 + c.h; z++) for (let x = c.x0; x < c.x0 + c.w; x++) mark(x, z);
+  placeLowBars(L, G, noProp, chAt);
+  placeWetFloors(L, G, noProp);
   placeMapBoards(L, G, noProp);
   decorateWalls(L, G, noProp, A, chAt);
   buildHallBenches(L, G);
@@ -455,7 +458,7 @@ function entrySign(L, wl, f, A) {
 function toolkit(L, G, A) {
   const g = L.group;
   const place = (B, obj, px, pz, ly = 0) => { const [x, z] = B.pt(px, pz); obj.position.set(x, 0, z); obj.rotation.y = B.yaw(ly); g.add(obj); return obj; };
-  const aabb = (B, px, pz, hx, hz) => { const [x, z] = B.pt(px, pz); L.obstacles.push(B.r % 2 ? { x, z, hx: hz, hz: hx } : { x, z, hx, hz }); };
+  const aabb = (B, px, pz, hx, hz, h) => { const [x, z] = B.pt(px, pz); const o = B.r % 2 ? { x, z, hx: hz, hz: hx } : { x, z, hx, hz }; if (h) o.h = h; L.obstacles.push(o); };
   // 自動改札機1台(x 方向に長い)
   const gateUnit = (B, px, pz) => {
     const u = new THREE.Group();
@@ -463,7 +466,7 @@ function toolkit(L, G, A) {
     box(u, 1.6, 0.04, 0.26, bas(0x2f6fbf), 0, 0.97, 0);
     for (const s of [-1, 1]) box(u, 0.12, 0.12, 0.26, bas(Math.random() < 0.15 ? 0xff3030 : 0x30d060), s * 0.7, 0.8, 0);
     box(u, 0.3, 0.02, 0.2, bas(0x88ccff), -0.45, 0.99, 0);
-    place(B, u, px, pz); aabb(B, px, pz, 0.8, 0.13);
+    place(B, u, px, pz); aabb(B, px, pz, 0.8, 0.13, 0.95);   // 高さ 0.95: ダッシュジャンプなら飛び越えられる
   };
   const fence = (B, px, z0, z1) => {
     const len = z1 - z0, zc = (z0 + z1) / 2, fe = new THREE.Group();
@@ -585,6 +588,96 @@ function placeMapBoards(L, G, noProp) {
     L.pois.push({ x: fx, z: fz, yaw: Math.atan2(-c.sx, -c.sz) + Math.PI, kind: 'look' });
     L.mapBoards.push({ x: c.wx, z: c.wz, sx: c.sx, sz: c.sz });
     for (let k = c.i - 2; k <= c.i + 2; k++) { const cell = c.run.cells[k]; if (cell) noProp[cell[1] * G.W + cell[0]] = 1; }
+  }
+}
+// ===== 故障して半分しか開かないシャッター(スライディングでしかくぐれない)=====
+function shutterTex(w) {
+  return texMat(Math.round(64 * w), 128, (g, cw, chh) => {
+    g.fillStyle = '#8c9196'; g.fillRect(0, 0, cw, chh);
+    for (let y = 0; y < chh; y += 8) { g.fillStyle = '#6f7479'; g.fillRect(0, y, cw, 2); g.fillStyle = '#a3a8ad'; g.fillRect(0, y + 2, cw, 1); }
+    // 下端の黄黒しま
+    for (let x = -20; x < cw; x += 20) { g.fillStyle = '#f2c200'; g.beginPath(); g.moveTo(x, chh); g.lineTo(x + 10, chh); g.lineTo(x + 20, chh - 14); g.lineTo(x + 10, chh - 14); g.fill(); }
+    g.fillStyle = '#111'; g.fillRect(0, chh - 15, cw, 1);
+  }, true);
+}
+function shutterSign() {
+  return texMat(256, 96, (g, cw, chh) => {
+    g.fillStyle = '#f2c200'; g.fillRect(0, 0, cw, chh); g.fillStyle = '#111'; g.fillRect(6, 6, cw - 12, chh - 12);
+    g.fillStyle = '#f2c200'; g.textAlign = 'center'; g.font = `bold 30px ${PR.FONT}`; g.fillText('シャッター故障中', cw / 2, 42);
+    g.font = `bold 20px ${PR.FONT}`; g.fillText('頭上注意 かがんで通行', cw / 2, 74);
+  }, true);
+}
+function placeLowBars(L, G, noProp, chAt) {
+  const want = randi(1, 3), fl = (x, z) => tAt(G, x, z) === FLOOR && !G.block[z * G.W + x];
+  const cands = [];
+  for (let z = 2; z < G.Hh - 2; z++) for (let x = 2; x < G.W - 2; x++) {
+    if (!fl(x, z) || noProp[z * G.W + x]) continue;
+    const zn = G.zone[z * G.W + x];
+    if (zn === Z.ENDLESS || zn === Z.PLATFORM) continue;
+    cands.push([x, z]);
+  }
+  shuffle(cands);
+  const spanOK = (cells) => cells.every(([cx, cz]) => fl(cx, cz) && !noProp[cz * G.W + cx]);
+  for (const [x, z] of cands) {
+    if (L.lowBars.length >= want) break;
+    for (const ax of shuffle(['x', 'z'])) {
+      // ax='x': シャッターは x 方向に張る(通路は z 方向に伸びる)
+      const ux = ax === 'x' ? 1 : 0, uz = 1 - ux;
+      let a = 0, b = 0;
+      while (a < 5 && fl(x - ux * (a + 1), z - uz * (a + 1))) a++;
+      while (b < 5 && fl(x + ux * (b + 1), z + uz * (b + 1))) b++;
+      const w = a + b + 1;
+      if (w < 2 || w > 4) continue;
+      const x0 = x - ux * a, z0 = z - uz * a, x1 = x + ux * b, z1 = z + uz * b;
+      if (tAt(G, x0 - ux, z0 - uz) !== WALL || tAt(G, x1 + ux, z1 + uz) !== WALL) continue;
+      // 前後2マスまで同じ幅のまっすぐな通路であること
+      const rows = [];
+      for (let k = -2; k <= 2; k++) { const row = []; for (let s = 0; s < w; s++) row.push([x0 + ux * s + uz * k, z0 + uz * s + ux * k]); rows.push(row); }
+      if (!rows.every(spanOK)) continue;
+      const cx = (x0 + x1 + 1) / 2, cz = (z0 + z1 + 1) / 2;
+      const bx = ax === 'x' ? cx : x + 0.5, bz = ax === 'x' ? z + 0.5 : cz;
+      if (L.lowBars.some((o) => Math.hypot(o.x - bx, o.z - bz) < 12)) continue;
+      if (L.obstacles.some((o) => Math.abs(o.x - bx) < o.hx + w / 2 + 1 && Math.abs(o.z - bz) < o.hz + w / 2 + 1)) continue;
+      const ch = chAt(bx, bz), y0 = 1.0, hgt = ch - y0;
+      const bar = { x: bx, z: bz, hx: ax === 'x' ? w / 2 : 0.12, hz: ax === 'x' ? 0.12 : w / 2, y0 };
+      L.lowBars.push(bar);
+      const grp = new THREE.Group(); grp.position.set(bx, 0, bz); grp.rotation.y = ax === 'x' ? 0 : Math.PI / 2;
+      box(grp, w, hgt, 0.08, shutterTex(w), 0, y0 + hgt / 2, 0);
+      box(grp, w, 0.06, 0.12, lam(0x3a3d40), 0, y0 + 0.03, 0);
+      for (const sd of [-1, 1]) plane(grp, 1.2, 0.45, shutterSign(), 0, 1.55, sd * 0.045, sd > 0 ? 0 : Math.PI);
+      L.group.add(grp);
+      for (const row of rows) for (const [rx, rz] of row) noProp[rz * G.W + rx] = 1;
+      break;
+    }
+  }
+}
+// ===== 清掃直後の濡れた床(スライディングがよく滑る)=====
+function placeWetFloors(L, G, noProp) {
+  const want = randi(2, 4), fl = (x, z) => tAt(G, x, z) === FLOOR && !G.block[z * G.W + x] && !noProp[z * G.W + x];
+  const cands = [];
+  for (let z = 1; z < G.Hh - 4; z++) for (let x = 1; x < G.W - 4; x++) {
+    const zn = G.zone[z * G.W + x];
+    if (zn === Z.HALL || zn === Z.CORRIDOR || zn === Z.SHOP || zn === Z.PLATFORM) cands.push([x, z]);
+  }
+  shuffle(cands);
+  const mat = new THREE.MeshLambertMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.32, emissive: 0x16303f, depthWrite: false });
+  for (const [x, z] of cands) {
+    if (L.wetZones.length >= want) break;
+    const long = Math.random() < 0.5, w = long ? randi(4, 6) : 2, h = long ? 2 : randi(4, 6);
+    let ok = true;
+    for (let dz = 0; dz < h && ok; dz++) for (let dx = 0; dx < w; dx++) if (!fl(x + dx, z + dz)) { ok = false; break; }
+    if (!ok) continue;
+    const cx = x + w / 2, cz = z + h / 2;
+    if (Math.hypot(cx - G.spawn.x, cz - G.spawn.z) < 6 || L.wetZones.some((o) => Math.hypot(o.x - cx, o.z - cz) < 14)) continue;
+    if (L.obstacles.some((o) => Math.abs(o.x - cx) < o.hx + w / 2 && Math.abs(o.z - cz) < o.hz + h / 2)) continue;
+    L.wetZones.push({ x: cx, z: cz, x0: x, z0: z, x1: x + w, z1: z + h });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, h - 0.2), mat); m.rotation.x = -Math.PI / 2; m.position.set(cx, 0.006, cz); L.group.add(m);
+    // 黄色いA型看板(床の角)
+    const sg = new THREE.Group(); sg.position.set(x + 0.25, 0, z + 0.25); sg.rotation.y = Math.random() * 6;
+    const sm = texMat(96, 128, (g, cw, chh) => { g.fillStyle = '#f2c200'; g.fillRect(0, 0, cw, chh); g.fillStyle = '#111'; g.textAlign = 'center'; g.font = `bold 26px ${PR.FONT}`; g.fillText('清掃中', cw / 2, 46); g.font = `bold 16px ${PR.FONT}`; g.fillText('足元注意', cw / 2, 80); g.fillText('すべります', cw / 2, 104); }, true);
+    for (const sd of [-1, 1]) { const pl = plane(sg, 0.32, 0.5, sm, 0, 0.27, sd * 0.07, sd > 0 ? 0 : Math.PI); pl.rotation.x = sd * -0.25; }
+    L.group.add(sg);
+    for (let dz = 0; dz < h; dz++) for (let dx = 0; dx < w; dx++) noProp[(z + dz) * G.W + x + dx] = 1;
   }
 }
 function decorateWalls(L, G, noProp, A, chAt) {

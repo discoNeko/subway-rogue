@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ORDER = ['grid', 'props', 'blocks', 'layout', 'descents', 'level', 'npc', 'main']
+ORDER = ['grid', 'props', 'blocks', 'layout', 'descents', 'level', 'npc', 'troubles', 'items', 'main']
 OUT = ROOT / 'subway-rogue.html'
 
 IMPORT_RE = re.compile(r"import\s+(\*\s+as\s+\w+|\{[^}]*\})\s+from\s+'([^']+)';", re.S)

@@ -43,6 +43,28 @@
   #wtb{background:linear-gradient(90deg,#2d8cff,#7fd3ff)}
   #yen{font-size:20px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
   #boost{font-size:12px;color:#7dffb0;height:14px}
+  #yen small{font-size:11px;font-weight:500;color:#8fd0ff}
+  #mmb{background:linear-gradient(90deg,#ffb030,#ff5a3a)}
+  #combo{font-size:12px;color:#ffd54a;height:14px;font-weight:700}
+  #wanted{font-size:12px;color:#ccc;margin-top:3px;letter-spacing:.05em}
+  #wanted b{color:#ffcf3a}
+  #inv{margin-top:6px;font-size:11px;pointer-events:auto}
+  #inv div{padding:2px 5px;margin:2px 0;border-radius:3px;background:rgba(255,255,255,.06);border:1px solid transparent;color:#ddd}
+  #inv div.known{color:#9fe8b8}
+  #inv div.sel{border-color:#ffd54a;background:rgba(255,213,74,.15)}
+  #inv small{opacity:.6;font-size:10px}
+  #wanted.hot b{color:#ff4040;animation:blink .6s steps(2) infinite}
+  @keyframes blink{50%{opacity:.35}}
+  #speedfx{position:fixed;inset:-10%;pointer-events:none;opacity:0;z-index:2;
+    background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 5deg,rgba(255,255,255,.22) 5deg 5.6deg);
+    -webkit-mask-image:radial-gradient(circle,transparent 38%,#000 78%);mask-image:radial-gradient(circle,transparent 38%,#000 78%)}
+  #hurtfx{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(transparent 40%,rgba(200,0,0,.75) 110%)}
+  .act{position:absolute;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(10,14,20,.7);
+    color:#fff;font-size:12px;font-weight:700;z-index:7;padding:0}
+  #btnJump{right:14px;bottom:calc(90px + env(safe-area-inset-bottom))}
+  #btnAtk{right:90px;bottom:calc(14px + env(safe-area-inset-bottom))}
+  #btnSlide{right:90px;bottom:calc(90px + env(safe-area-inset-bottom))}
+  body.is-touch #prompt{bottom:170px}
   #map{position:fixed;right:16px;top:14px;width:200px;height:200px;background:rgba(5,8,12,.75);
     border:1px solid #333;border-radius:4px;pointer-events:none;transition:all .2s}
   #map.big{width:440px;height:440px}
@@ -105,9 +127,15 @@
   <div id="floor">B1F<small>/ B10F</small></div>
   <div id="station">—</div>
   <div class="bar"><span>水分</span><div><i id="wtb"></i></div></div>
+  <div class="bar"><span>勢い</span><div><i id="mmb"></i></div></div>
   <div id="yen">¥300</div>
   <div id="boost"></div>
+  <div id="combo"></div>
+  <div id="wanted"></div>
+  <div id="inv"></div>
 </div>
+<div id="speedfx"></div>
+<div id="hurtfx"></div>
 <div id="mission" class="hidden"></div>
 <canvas id="map" class="hidden" width="440" height="440"></canvas>
 <div id="prompt" class="hidden"></div>
@@ -124,7 +152,12 @@
     <div class="keys pckeys">
       <span><kbd>W A S D</kbd></span><span>移動</span>
       <span><kbd>マウス</kbd> / <kbd>← →</kbd></span><span>視点(画面クリックでマウス固定)</span>
-      <span><kbd>Shift</kbd></span><span>押している間だけ歩く(普段は小走り)</span>
+      <span><kbd>Shift</kbd></span><span>押している間だけ歩く(普段は小走り。走り続けると加速)</span>
+      <span><kbd>Space</kbd></span><span>ジャンプ(走りながらでダッシュジャンプ:改札を飛び越えられる)</span>
+      <span><kbd>C</kbd></span><span>スライディング(低いシャッターをくぐる・人をなぎ倒す)</span>
+      <span><kbd>左クリック</kbd> / <kbd>J</kbd></span><span>殴る</span>
+      <span><kbd>E</kbd></span><span>話す・渡す / 目の前の人をカツアゲ(手配度↑)</span>
+      <span><kbd>Q</kbd> / <kbd>Tab</kbd></span><span>拾った缶を飲む / 選ぶ(中身は飲むまで不明。ラベルは信用するな)</span>
       <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>自販機の前で購入</span>
       <span><kbd>F</kbd></span><span>構内図の前で地図に書き写す</span>
       <span><kbd>M</kbd></span><span>マップ拡大</span>
@@ -132,6 +165,9 @@
     <div class="keys touchkeys">
       <span><kbd>左下をドラッグ</kbd></span><span>移動(大きく倒すと小走り)</span>
       <span><kbd>右側をドラッグ</kbd></span><span>視点</span>
+      <span><kbd>ジャンプ</kbd><kbd>スライド</kbd><kbd>攻撃</kbd></span><span>右下のボタン</span>
+      <span><kbd>右下の表示をタップ</kbd></span><span>話す・渡す・カツアゲ</span>
+      <span><kbd>左上の缶をタップ</kbd></span><span>選ぶ/もう一度タップで飲む</span>
       <span><kbd>商品をタップ</kbd></span><span>自販機の前で購入</span>
       <span><kbd>右下の表示をタップ</kbd></span><span>構内図の前で地図に書き写す</span>
       <span><kbd>地図</kbd></span><span>マップ拡大(横持ち推奨)</span>
@@ -144,6 +180,9 @@
   <div id="lookZone"></div>
   <div id="stickBase"><div id="stickKnob"></div></div>
   <button id="btnMap">地図</button>
+  <button id="btnJump" class="act">ジャンプ</button>
+  <button id="btnSlide" class="act">スライド</button>
+  <button id="btnAtk" class="act">攻撃</button>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -2067,7 +2106,7 @@ __m.level = (() => {
 // 階の構築(グリッド → メッシュ)と毎フレーム更新
 
 const PR = __m.props;
-const { WALL, FLOOR, TRACK, DOWN, UP, VOID, DEPTH, GOAL, DIRS, Z, CH_OF, LINES, STATIONS, anomalyOf, glitch, tAt, inb, wellLocal, isEntry, wallRuns, rand, randi, pick, clamp } = __m.grid;
+const { WALL, FLOOR, TRACK, DOWN, UP, VOID, DEPTH, GOAL, DIRS, Z, CH_OF, LINES, STATIONS, anomalyOf, glitch, tAt, inb, wellLocal, isEntry, wallRuns, rand, randi, pick, clamp, shuffle } = __m.grid;
 const { layoutFloor } = __m.layout;
 const { planFloor, buildDescents } = __m.descents;
 const { box, plane, lam, bas, texMat, canvasTex } = PR;
@@ -2145,6 +2184,7 @@ function buildLevel(f, scene, prev) {
     obstacles: [], vendings: [], coins: [], portals: [], pois: [], trains: [], leds: [], clocks: [], walkways: [],
     escalators: [], flickers: [], events: [], explored: new Uint8Array(G.W * G.Hh), mapDirty: true, chimeSpots: [], triggers: [],
     blockNames: G.placed, blockRects: G.occupied.filter((r) => r.id), vendItems: ITEMS, swings: [], mapBoards: [], goalMarks: [], boardRedraws: [],
+    lowBars: [], wetZones: [],
   };
   const usedLabels = new Set(G.wells.map((w) => w.label).filter(Boolean));
   let exN = 1;
@@ -2323,6 +2363,8 @@ function buildLevel(f, scene, prev) {
   if (G.spawn) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) mark(Math.floor(G.spawn.x) + dx, Math.floor(G.spawn.z) + dz);
   // 券売機・窓口の前など、ブロックが空けておきたい範囲
   for (const c of G.clear) for (let z = c.z0; z < c.z0 + c.h; z++) for (let x = c.x0; x < c.x0 + c.w; x++) mark(x, z);
+  placeLowBars(L, G, noProp, chAt);
+  placeWetFloors(L, G, noProp);
   placeMapBoards(L, G, noProp);
   decorateWalls(L, G, noProp, A, chAt);
   buildHallBenches(L, G);
@@ -2518,7 +2560,7 @@ function entrySign(L, wl, f, A) {
 function toolkit(L, G, A) {
   const g = L.group;
   const place = (B, obj, px, pz, ly = 0) => { const [x, z] = B.pt(px, pz); obj.position.set(x, 0, z); obj.rotation.y = B.yaw(ly); g.add(obj); return obj; };
-  const aabb = (B, px, pz, hx, hz) => { const [x, z] = B.pt(px, pz); L.obstacles.push(B.r % 2 ? { x, z, hx: hz, hz: hx } : { x, z, hx, hz }); };
+  const aabb = (B, px, pz, hx, hz, h) => { const [x, z] = B.pt(px, pz); const o = B.r % 2 ? { x, z, hx: hz, hz: hx } : { x, z, hx, hz }; if (h) o.h = h; L.obstacles.push(o); };
   // 自動改札機1台(x 方向に長い)
   const gateUnit = (B, px, pz) => {
     const u = new THREE.Group();
@@ -2526,7 +2568,7 @@ function toolkit(L, G, A) {
     box(u, 1.6, 0.04, 0.26, bas(0x2f6fbf), 0, 0.97, 0);
     for (const s of [-1, 1]) box(u, 0.12, 0.12, 0.26, bas(Math.random() < 0.15 ? 0xff3030 : 0x30d060), s * 0.7, 0.8, 0);
     box(u, 0.3, 0.02, 0.2, bas(0x88ccff), -0.45, 0.99, 0);
-    place(B, u, px, pz); aabb(B, px, pz, 0.8, 0.13);
+    place(B, u, px, pz); aabb(B, px, pz, 0.8, 0.13, 0.95);   // 高さ 0.95: ダッシュジャンプなら飛び越えられる
   };
   const fence = (B, px, z0, z1) => {
     const len = z1 - z0, zc = (z0 + z1) / 2, fe = new THREE.Group();
@@ -2648,6 +2690,96 @@ function placeMapBoards(L, G, noProp) {
     L.pois.push({ x: fx, z: fz, yaw: Math.atan2(-c.sx, -c.sz) + Math.PI, kind: 'look' });
     L.mapBoards.push({ x: c.wx, z: c.wz, sx: c.sx, sz: c.sz });
     for (let k = c.i - 2; k <= c.i + 2; k++) { const cell = c.run.cells[k]; if (cell) noProp[cell[1] * G.W + cell[0]] = 1; }
+  }
+}
+// ===== 故障して半分しか開かないシャッター(スライディングでしかくぐれない)=====
+function shutterTex(w) {
+  return texMat(Math.round(64 * w), 128, (g, cw, chh) => {
+    g.fillStyle = '#8c9196'; g.fillRect(0, 0, cw, chh);
+    for (let y = 0; y < chh; y += 8) { g.fillStyle = '#6f7479'; g.fillRect(0, y, cw, 2); g.fillStyle = '#a3a8ad'; g.fillRect(0, y + 2, cw, 1); }
+    // 下端の黄黒しま
+    for (let x = -20; x < cw; x += 20) { g.fillStyle = '#f2c200'; g.beginPath(); g.moveTo(x, chh); g.lineTo(x + 10, chh); g.lineTo(x + 20, chh - 14); g.lineTo(x + 10, chh - 14); g.fill(); }
+    g.fillStyle = '#111'; g.fillRect(0, chh - 15, cw, 1);
+  }, true);
+}
+function shutterSign() {
+  return texMat(256, 96, (g, cw, chh) => {
+    g.fillStyle = '#f2c200'; g.fillRect(0, 0, cw, chh); g.fillStyle = '#111'; g.fillRect(6, 6, cw - 12, chh - 12);
+    g.fillStyle = '#f2c200'; g.textAlign = 'center'; g.font = `bold 30px ${PR.FONT}`; g.fillText('シャッター故障中', cw / 2, 42);
+    g.font = `bold 20px ${PR.FONT}`; g.fillText('頭上注意 かがんで通行', cw / 2, 74);
+  }, true);
+}
+function placeLowBars(L, G, noProp, chAt) {
+  const want = randi(1, 3), fl = (x, z) => tAt(G, x, z) === FLOOR && !G.block[z * G.W + x];
+  const cands = [];
+  for (let z = 2; z < G.Hh - 2; z++) for (let x = 2; x < G.W - 2; x++) {
+    if (!fl(x, z) || noProp[z * G.W + x]) continue;
+    const zn = G.zone[z * G.W + x];
+    if (zn === Z.ENDLESS || zn === Z.PLATFORM) continue;
+    cands.push([x, z]);
+  }
+  shuffle(cands);
+  const spanOK = (cells) => cells.every(([cx, cz]) => fl(cx, cz) && !noProp[cz * G.W + cx]);
+  for (const [x, z] of cands) {
+    if (L.lowBars.length >= want) break;
+    for (const ax of shuffle(['x', 'z'])) {
+      // ax='x': シャッターは x 方向に張る(通路は z 方向に伸びる)
+      const ux = ax === 'x' ? 1 : 0, uz = 1 - ux;
+      let a = 0, b = 0;
+      while (a < 5 && fl(x - ux * (a + 1), z - uz * (a + 1))) a++;
+      while (b < 5 && fl(x + ux * (b + 1), z + uz * (b + 1))) b++;
+      const w = a + b + 1;
+      if (w < 2 || w > 4) continue;
+      const x0 = x - ux * a, z0 = z - uz * a, x1 = x + ux * b, z1 = z + uz * b;
+      if (tAt(G, x0 - ux, z0 - uz) !== WALL || tAt(G, x1 + ux, z1 + uz) !== WALL) continue;
+      // 前後2マスまで同じ幅のまっすぐな通路であること
+      const rows = [];
+      for (let k = -2; k <= 2; k++) { const row = []; for (let s = 0; s < w; s++) row.push([x0 + ux * s + uz * k, z0 + uz * s + ux * k]); rows.push(row); }
+      if (!rows.every(spanOK)) continue;
+      const cx = (x0 + x1 + 1) / 2, cz = (z0 + z1 + 1) / 2;
+      const bx = ax === 'x' ? cx : x + 0.5, bz = ax === 'x' ? z + 0.5 : cz;
+      if (L.lowBars.some((o) => Math.hypot(o.x - bx, o.z - bz) < 12)) continue;
+      if (L.obstacles.some((o) => Math.abs(o.x - bx) < o.hx + w / 2 + 1 && Math.abs(o.z - bz) < o.hz + w / 2 + 1)) continue;
+      const ch = chAt(bx, bz), y0 = 1.0, hgt = ch - y0;
+      const bar = { x: bx, z: bz, hx: ax === 'x' ? w / 2 : 0.12, hz: ax === 'x' ? 0.12 : w / 2, y0 };
+      L.lowBars.push(bar);
+      const grp = new THREE.Group(); grp.position.set(bx, 0, bz); grp.rotation.y = ax === 'x' ? 0 : Math.PI / 2;
+      box(grp, w, hgt, 0.08, shutterTex(w), 0, y0 + hgt / 2, 0);
+      box(grp, w, 0.06, 0.12, lam(0x3a3d40), 0, y0 + 0.03, 0);
+      for (const sd of [-1, 1]) plane(grp, 1.2, 0.45, shutterSign(), 0, 1.55, sd * 0.045, sd > 0 ? 0 : Math.PI);
+      L.group.add(grp);
+      for (const row of rows) for (const [rx, rz] of row) noProp[rz * G.W + rx] = 1;
+      break;
+    }
+  }
+}
+// ===== 清掃直後の濡れた床(スライディングがよく滑る)=====
+function placeWetFloors(L, G, noProp) {
+  const want = randi(2, 4), fl = (x, z) => tAt(G, x, z) === FLOOR && !G.block[z * G.W + x] && !noProp[z * G.W + x];
+  const cands = [];
+  for (let z = 1; z < G.Hh - 4; z++) for (let x = 1; x < G.W - 4; x++) {
+    const zn = G.zone[z * G.W + x];
+    if (zn === Z.HALL || zn === Z.CORRIDOR || zn === Z.SHOP || zn === Z.PLATFORM) cands.push([x, z]);
+  }
+  shuffle(cands);
+  const mat = new THREE.MeshLambertMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.32, emissive: 0x16303f, depthWrite: false });
+  for (const [x, z] of cands) {
+    if (L.wetZones.length >= want) break;
+    const long = Math.random() < 0.5, w = long ? randi(4, 6) : 2, h = long ? 2 : randi(4, 6);
+    let ok = true;
+    for (let dz = 0; dz < h && ok; dz++) for (let dx = 0; dx < w; dx++) if (!fl(x + dx, z + dz)) { ok = false; break; }
+    if (!ok) continue;
+    const cx = x + w / 2, cz = z + h / 2;
+    if (Math.hypot(cx - G.spawn.x, cz - G.spawn.z) < 6 || L.wetZones.some((o) => Math.hypot(o.x - cx, o.z - cz) < 14)) continue;
+    if (L.obstacles.some((o) => Math.abs(o.x - cx) < o.hx + w / 2 && Math.abs(o.z - cz) < o.hz + h / 2)) continue;
+    L.wetZones.push({ x: cx, z: cz, x0: x, z0: z, x1: x + w, z1: z + h });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, h - 0.2), mat); m.rotation.x = -Math.PI / 2; m.position.set(cx, 0.006, cz); L.group.add(m);
+    // 黄色いA型看板(床の角)
+    const sg = new THREE.Group(); sg.position.set(x + 0.25, 0, z + 0.25); sg.rotation.y = Math.random() * 6;
+    const sm = texMat(96, 128, (g, cw, chh) => { g.fillStyle = '#f2c200'; g.fillRect(0, 0, cw, chh); g.fillStyle = '#111'; g.textAlign = 'center'; g.font = `bold 26px ${PR.FONT}`; g.fillText('清掃中', cw / 2, 46); g.font = `bold 16px ${PR.FONT}`; g.fillText('足元注意', cw / 2, 80); g.fillText('すべります', cw / 2, 104); }, true);
+    for (const sd of [-1, 1]) { const pl = plane(sg, 0.32, 0.5, sm, 0, 0.27, sd * 0.07, sd > 0 ? 0 : Math.PI); pl.rotation.x = sd * -0.25; }
+    L.group.add(sg);
+    for (let dz = 0; dz < h; dz++) for (let dx = 0; dx < w; dx++) noProp[(z + dz) * G.W + x + dx] = 1;
   }
 }
 function decorateWalls(L, G, noProp, A, chAt) {
@@ -3203,7 +3335,7 @@ function makePerson(lk, opts = {}) {
   if (lk.bag === 'back') { const b = new THREE.Mesh(G.bag, lam(pick([0x222222, 0x8a2a2a, 0x2a4a8a]))); b.position.set(0, hip + 0.32, -0.19); body.add(b); }
   if (lk.bag === 'brief') { const b = new THREE.Mesh(G.brief, lam(0x2a1e16)); b.position.set(0, -0.62, 0.02); armR.add(b); }
   const phone = new THREE.Mesh(G.phone, bas(0xbfe0ff)); phone.position.set(0, hip + 0.5, 0.22); phone.rotation.x = -0.6; phone.visible = false; body.add(phone);
-  return { root, body, legL, legR, armL, armR, phone, head };
+  return { root, body, legL, legR, armL, armR, phone, head, baseSY: body.scale.y };
 }
 
 // ===== ナビゲーション =====
@@ -3355,7 +3487,48 @@ function respawn(L, n, P) {
   const p = pick(portals);
   if (Math.hypot(p.x - P.x, p.z - P.z) < 3) { n.timer = 1; return; }
   n.x = p.x; n.z = p.z; n.p.root.visible = true; n.mode = 'walk';
+  resetNPC(n);
   chooseGoal(L, n);
+}
+function resetNPC(n) {
+  n.hp = undefined; n.fleeing = false; n.fall = 0; n.hitBy = false; n.pose = null; n.role = null; n.robbed = false;
+  n.stagT = 0; n.kbT = 0;
+  if (n.marker) { n.p.root.remove(n.marker); n.marker = null; }
+}
+
+// 台本で動かす人(困っている人・絡む人など)を足す
+function newNPC(L, lk, x, z, yaw, extra = {}) {
+  const p = makePerson(lk, extra.opts || {});
+  const n = { p, lk, odd: null, x, z, y: 0, yaw, speed: lk.speed, phase: Math.random() * 6, path: null, pi: 0, mode: 'script', timer: 0, goal: null, moving: 0, ...extra };
+  delete n.opts;
+  L.npcs.push(n); L.group.add(p.root);
+  return n;
+}
+// 殴られた・ぶつかられた。'hit' | 'down' | false を返す
+function hitNPC(L, n, dmg, dx, dz, force = 3.2) {
+  if (n.mode === 'gone' || n.mode === 'down' || n.mode === 'getup') return false;
+  const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  n.kbx = dx * force; n.kbz = dz * force; n.kbT = 0.28;
+  n.yaw = Math.atan2(-dx, -dz);
+  n.hp = (n.hp ?? 1) - dmg; n.hitBy = true;
+  n.p.phone.visible = false;
+  if (n.hp > 0) { n.stagT = 0.45; return 'hit'; }
+  if (n.goal && n.goal.poi) n.goal.poi.busy = null;
+  n.goal = null; n.path = null; n.mode = 'down';
+  n.timer = n.downT ?? (n.odd ? 1.4 : rand(6, 9));
+  n.kbx *= 1.4; n.kbz *= 1.4;
+  return 'down';
+}
+// 起き上がったら、プレイヤーから遠い出入り口へ走って逃げる
+function fleeFrom(L, n, P) {
+  const ps = L.portals.filter((p) => p.active() && !p.train && !p.odd)
+    .sort((a, b) => Math.hypot(b.x - P.x, b.z - P.z) - Math.hypot(a.x - P.x, a.z - P.z));
+  for (const p of ps.slice(0, 4)) {
+    const path = makePath(L, n.x, n.z, p.x, p.z);
+    if (path) { n.goal = { portal: p }; n.path = path; n.pi = 1; n.mode = 'walk'; n.fleeing = true; n.pose = null; return true; }
+  }
+  n.mode = 'idle'; n.timer = 2; n.pose = null;
+  return false;
 }
 
 function updateNPCs(L, dt, P, view, events) {
@@ -3376,7 +3549,7 @@ function updateNPCs(L, dt, P, view, events) {
   }
   for (const n of L.npcs) {
     const dxp = P.x - n.x, dzp = P.z - n.z, dp = Math.hypot(dxp, dzp);
-    n.moving = 0;
+    if (n.mode !== 'script') n.moving = 0;
     if (n.mode === 'gone') {
       n.timer -= dt;
       if (n.timer <= 0) {
@@ -3392,8 +3565,26 @@ function updateNPCs(L, dt, P, view, events) {
       }
       continue;
     }
-    if (n.odd === 'vanisher' && dp < 5.5) { vanish(n, rand(5, 15)); continue; }
-    if (n.mode === 'follow') {
+    if (n.stagT > 0) n.stagT -= dt;
+    if (n.kbT > 0) {
+      n.kbT -= dt;
+      const nx = n.x + n.kbx * dt, nz = n.z + n.kbz * dt;
+      if (navOK(L, Math.floor(nx), Math.floor(nz)) && zoneOf(L, nx, nz) === zoneOf(L, n.x, n.z)) { n.x = nx; n.z = nz; }
+    }
+    const downish = n.mode === 'down' || n.mode === 'getup';
+    if (n.odd === 'vanisher' && dp < 5.5 && !downish) { vanish(n, rand(5, 15)); continue; }
+    if (n.mode === 'down') {
+      n.timer -= dt;
+      if (n.timer <= 0) { n.mode = 'getup'; n.timer = 0.9; }
+    } else if (n.mode === 'getup') {
+      n.timer -= dt;
+      if (n.timer <= 0) {
+        if (n.odd && n.odd !== 'guard') { vanish(n, rand(20, 40)); continue; }
+        if (n.onGetUp) n.onGetUp(n); else fleeFrom(L, n, P);
+      }
+    } else if (n.mode === 'script') {
+      /* troubles.js / main.js が動かす */
+    } else if (n.mode === 'follow') {
       const lookDot = (-dxp * view.fx + -dzp * view.fz) / (dp || 1);
       if (dp < 3.5) { vanish(n, rand(20, 40)); continue; }
       n.yaw = Math.atan2(dxp, dzp);
@@ -3422,7 +3613,7 @@ function updateNPCs(L, dt, P, view, events) {
       }
       if (n.timer <= 0 && n.mode === 'idle') { n.p.phone.visible = false; chooseGoal(L, n); }
     } else if (n.mode === 'walk') {
-      const done = stepPath(L, n, dt, n.speed);
+      const done = n.stagT > 0 ? false : stepPath(L, n, dt, n.speed * (n.fleeing ? 1.9 : 1));
       if (done) {
         const g = n.goal || {};
         if (g.portal) { if (g.portal.train && g.portal.active() === false) chooseGoal(L, n); else vanish(n, rand(2, 10)); }
@@ -3486,6 +3677,31 @@ function updateNPCs(L, dt, P, view, events) {
     n.p.armL.rotation.x = -sw * 0.45; n.p.armR.rotation.x = sw * 0.45;
     if (n.p.phone.visible) { n.p.armR.rotation.x = -1.1; n.p.armL.rotation.x = -0.9; }
     n.p.body.position.y = n.moving ? Math.abs(Math.cos(n.phase)) * 0.03 : 0;
+    // ポーズ(台本の人)
+    let lean = 0;
+    const pz = n.pose, t = n.phase + performance.now() / 1000;
+    if (pz === 'cower') { n.p.armL.rotation.x = -2.3; n.p.armR.rotation.x = -2.1; lean = 0.3; }
+    else if (pz === 'taunt') { n.p.armR.rotation.x = -1.3 + Math.sin(t * 5) * 0.35; n.p.armL.rotation.x = Math.sin(t * 2) * 0.2; lean = 0.12; }
+    else if (pz === 'windup') { n.p.armR.rotation.x = -2.9; n.p.armL.rotation.x = -0.6; lean = -0.15; }
+    else if (pz === 'punch') { n.p.armR.rotation.x = -1.6; n.p.armL.rotation.x = 0.3; lean = 0.3; }
+    else if (pz === 'search') { lean = 0.45; n.p.armL.rotation.x = -0.5; n.p.armR.rotation.x = -0.4; }
+    else if (pz === 'beg') { n.p.armL.rotation.x = -1.2; n.p.armR.rotation.x = -1.2; lean = 0.2; }
+    else if (pz === 'handsup') { n.p.armL.rotation.x = -3.0; n.p.armR.rotation.x = -3.0; lean = -0.05; }
+    else if (pz === 'chase') { n.p.armL.rotation.x = -1.5 + sw * 0.2; n.p.armR.rotation.x = -1.5 - sw * 0.2; lean = 0.25; }
+    if (pz === 'sit') {
+      n.p.legL.rotation.x = n.p.legR.rotation.x = -1.45;
+      n.p.body.position.y = -0.74 * n.p.body.scale.x; lean = -0.1;
+      n.p.armL.rotation.x = 0.4; n.p.armR.rotation.x = -0.8;
+    }
+    if (n.stagT > 0) lean -= 0.5 * Math.min(0.45, n.stagT);
+    const ft = n.mode === 'down' ? 1 : 0;
+    n.fall = (n.fall || 0) + (ft - (n.fall || 0)) * Math.min(1, dt * (ft ? 9 : 3));
+    n.p.body.rotation.x = n.fall > 0.02 ? -n.fall * 1.5 : lean;
+    // 低いシャッターの下ではかがむ
+    let duck = 0;
+    for (const b of L.lowBars || []) if (Math.abs(n.x - b.x) < b.hx + 0.3 && Math.abs(n.z - b.z) < b.hz + 0.5) duck = 1;
+    n.duck = (n.duck || 0) + (duck - (n.duck || 0)) * Math.min(1, dt * 10);
+    n.p.body.scale.y = n.p.baseSY * (1 - 0.45 * n.duck);
   }
 }
 function vanish(n, t) {
@@ -3506,18 +3722,547 @@ function stepPath(L, n, dt, speed) {
   return false;
 }
 
-  return { initNPCs, updateNPCs };
+  return { zoneOf, look, makePerson, navOK, makePath, initNPCs, newNPC, hitNPC, fleeFrom, updateNPCs, vanish, angDiff, stepPath };
+})();
+
+// ===== troubles.js =====
+__m.troubles = (() => {
+// 困っている人(イベント)・カツアゲ・手配度と恐怖の警備員
+
+const { Z, randi, shuffle } = __m.grid;
+const { canvasTex, lam, bas, pick, rand, FONT } = __m.props;
+const { look, newNPC, makePath, navOK, zoneOf, stepPath, vanish, angDiff, fleeFrom } = __m.npc;
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+// ===== 頭上の印 =====
+function setMarker(n, ch, bg) {
+  clearMarker(n);
+  const tex = canvasTex(64, 64, (g) => {
+    g.fillStyle = bg; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill();
+    g.strokeStyle = '#111'; g.lineWidth = 4; g.stroke();
+    g.fillStyle = '#111'; g.font = `bold 40px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 32, 35);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  s.scale.set(0.34, 0.34, 1); s.position.y = 2.15 * (n.lk.scale || 1);
+  n.p.root.add(s); n.marker = s; n.markerCol = bg;
+}
+function clearMarker(n) { if (n.marker) { n.p.root.remove(n.marker); n.marker.material.map.dispose(); n.marker.material.dispose(); n.marker = null; } }
+function release(n, t = 2) { clearMarker(n); n.pose = null; n.role = null; if (n.mode === 'script') { n.mode = 'idle'; n.timer = t; n.goal = null; } }
+
+// ===== 拾える物 =====
+function addPickup(L, kind, x, z, onPick, mesh) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z);
+  const item = new THREE.Group(); grp.add(item);
+  if (mesh) item.add(mesh);
+  else if (kind === 'bag') {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.12), lam(0x6a3a20)); m.position.y = 0.11; item.add(m);
+    const h = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.012, 6, 12, Math.PI), lam(0x3a2010)); h.position.y = 0.22; item.add(h);
+  } else {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.014, 0.08), new THREE.MeshLambertMaterial({ color: 0x2f5fc8, emissive: 0x10224a })); m.position.y = 0.02; item.add(m);
+  }
+  const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(32, 32, (g) => {
+    const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,240,180,.7)'); gr.addColorStop(1, 'rgba(255,240,180,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  spark.scale.set(0.5, 0.5, 1); spark.position.y = 0.3; grp.add(spark);
+  L.group.add(grp);
+  const pk = { kind, x, z, grp, item, spark, onPick };
+  L.pickups.push(pk);
+  return pk;
+}
+
+// ===== 置き場所 =====
+function findSpot(L, rad = 1, filter) {
+  for (let k = 0; k < 200; k++) {
+    const [x, z] = pick(L.floorCells);
+    const cx = x + 0.5, cz = z + 0.5;
+    if (L.zone[z * L.W + x] === Z.ENDLESS) continue;
+    if (Math.hypot(cx - L.spawn.x, cz - L.spawn.z) < 10) continue;
+    if (L.troubles.some((t) => Math.hypot(t.x - cx, t.z - cz) < 14)) continue;
+    if (L.lowBars.some((b) => Math.abs(b.x - cx) < b.hx + 2 && Math.abs(b.z - cz) < b.hz + 2)) continue;
+    if (filter && !filter(cx, cz)) continue;
+    let ok = true;
+    for (let dz = -rad; dz <= rad && ok; dz++) for (let dx = -rad; dx <= rad; dx++) if (!navOK(L, x + dx, z + dz)) { ok = false; break; }
+    if (!ok) continue;
+    if (!makePath(L, L.spawn.x, L.spawn.z, cx, cz)) continue;
+    return { x: cx, z: cz };
+  }
+  return null;
+}
+function nearFree(L, x, z) {
+  for (let k = 0; k < 12; k++) {
+    const a = Math.random() * 6.28, r = 0.9 + Math.random() * 0.8, nx = x + Math.sin(a) * r, nz = z + Math.cos(a) * r;
+    if (navOK(L, Math.floor(nx), Math.floor(nz))) return { x: nx, z: nz };
+  }
+  return { x, z };
+}
+function steer(L, n, tx, tz, sp, dt) {
+  const dx = tx - n.x, dz = tz - n.z, d = Math.hypot(dx, dz);
+  if (d < 0.02) return;
+  const st = Math.min(d, sp * dt);
+  const tryMove = (nx, nz) => { if (navOK(L, Math.floor(nx), Math.floor(nz)) && zoneOf(L, nx, nz) === zoneOf(L, n.x, n.z)) { n.x = nx; n.z = nz; return true; } return false; };
+  if (!tryMove(n.x + dx / d * st, n.z + dz / d * st)) { tryMove(n.x + Math.sign(dx) * st, n.z) || tryMove(n.x, n.z + Math.sign(dz) * st); }
+  n.yaw += angDiff(n.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 8);
+  n.moving = 1; n.phase += dt * sp * 5.5;
+}
+const face = (n, x, z, dt, k = 4) => { n.yaw += angDiff(n.yaw, Math.atan2(x - n.x, z - n.z)) * Math.min(1, dt * k); };
+
+function thugLook() {
+  return Object.assign(look('casual'), {
+    top: pick([0xe8e8e8, 0x8a1010, 0x111111, 0xb8901a, 0x6a2a8a]), bottom: pick([0x1a1a1a, 0x2a2a3a, 0xd8d8d8]),
+    hair: pick([0xd8b040, 0xc86a20, 0x141414]), bag: null, scale: rand(1.04, 1.12), speed: 1.2,
+  });
+}
+function thiefLook() { return Object.assign(look('casual'), { top: 0x1a1a1a, bottom: 0x1a1a1a, bag: null, cap: true, speed: 1.4 }); }
+
+// ===== 報酬 =====
+function giveHint(L) {
+  if (!L.realPos) return false;
+  L.hintPos = { x: L.realPos.x, z: L.realPos.z }; L.mapDirty = true;
+  return true;
+}
+
+// ===== 困りごとの種類 =====
+const GANG_THUG = ['なあ、ちょっと金貸してくれよ', 'ぶつかっといて素通りかよ', '財布出せって言ってんだろ', 'おい、聞いてんのか?', '終電なくなっちまったなぁ、お兄さん'];
+const GANG_VICTIM = ['や、やめてください…', 'だ、誰か…', 'すみません、すみません…'];
+const MAKE = {
+  // 人に囲まれて絡まれている
+  gang(L) {
+    const sp = findSpot(L, 1); if (!sp) return;
+    const victim = newNPC(L, look(pick(['student', 'casual', 'coat', 'suit'])), sp.x, sp.z, Math.random() * 6.28, { role: 'victim', pose: 'cower' });
+    const k = L.floor >= 5 ? 3 : randi(2, 3), a0 = Math.random() * 6.28, thugs = [];
+    for (let i = 0; i < k; i++) {
+      const a = a0 + i / k * Math.PI * 2, hx = sp.x + Math.sin(a) * 0.95, hz = sp.z + Math.cos(a) * 0.95;
+      thugs.push(newNPC(L, thugLook(), hx, hz, Math.atan2(sp.x - hx, sp.z - hz), { role: 'thug', pose: 'taunt', hp: 3, homeX: hx, homeZ: hz, cd: rand(0.4, 1) }));
+    }
+    setMarker(victim, '!', '#ffd54a');
+    L.troubles.push({ kind: 'gang', x: sp.x, z: sp.z, victim, thugs, state: 'active', seen: false, aggro: false, talkT: rand(4, 7) });
+  },
+  // ひったくり
+  snatch(L) {
+    const sp = findSpot(L, 1); if (!sp) return;
+    const victim = newNPC(L, look('elder'), sp.x, sp.z, Math.random() * 6.28, { role: 'victim' });
+    const q = nearFree(L, sp.x, sp.z);
+    const thief = newNPC(L, thiefLook(), q.x, q.z, Math.atan2(sp.x - q.x, sp.z - q.z), { role: 'thief', hp: 1 });
+    L.troubles.push({ kind: 'snatch', x: sp.x, z: sp.z, victim, thief, state: 'wait' });
+  },
+  // 落とし物を探している
+  lost(L) {
+    const sp = findSpot(L, 0); if (!sp) return;
+    let at = null;
+    for (let k = 0; k < 80 && !at; k++) {
+      const [x, z] = pick(L.floorCells), cx = x + 0.5, cz = z + 0.5, d = Math.hypot(cx - sp.x, cz - sp.z);
+      if (d < 8 || d > 24 || !navOK(L, x, z) || L.zone[z * L.W + x] === Z.ENDLESS) continue;
+      if (makePath(L, sp.x, sp.z, cx, cz)) at = { x: cx + rand(-0.3, 0.3), z: cz + rand(-0.3, 0.3) };
+    }
+    if (!at) return;
+    const owner = newNPC(L, look(pick(['suit', 'student', 'coat', 'casual'])), sp.x, sp.z, Math.random() * 6.28, { role: 'owner', pose: 'search' });
+    setMarker(owner, '?', '#8fd0ff');
+    const ev = { kind: 'lost', x: sp.x, z: sp.z, owner, state: 'active', talked: false, carry: false };
+    addPickup(L, 'card', at.x, at.z, (api) => { ev.carry = true; api.log(ev.talked ? '定期入れを拾った。持ち主に届けよう。' : '誰かの定期入れを拾った。…持ち主が探しているかもしれない。'); api.sfx.coin(); });
+    L.troubles.push(ev);
+  },
+  // 切符代が足りない
+  fare(L) {
+    const nearGate = (cx, cz) => L.gates.some((g) => {
+      const a = g.axis === 'x' ? cx : cz, o = g.axis === 'x' ? cz : cx, d = Math.abs(a - g.pos);
+      return d > 2.5 && d < 7 && o > g.lo - 2 && o < g.hi + 2;
+    });
+    const sp = findSpot(L, 0, nearGate) || findSpot(L, 0); if (!sp) return;
+    const n = newNPC(L, look(pick(['student', 'casual', 'elder'])), sp.x, sp.z, Math.random() * 6.28, { role: 'beggar', pose: 'beg' });
+    setMarker(n, '?', '#8fd0ff');
+    L.troubles.push({ kind: 'fare', x: sp.x, z: sp.z, n, state: 'active', talked: false });
+  },
+};
+
+const UPD = {
+  gang(L, ev, dt, P, api) {
+    const v = ev.victim, dp = dist(P, v), alive = ev.thugs.filter((t) => t.mode === 'script');
+    if (ev.state === 'active') {
+      if (v.mode !== 'script') {
+        ev.state = 'failed'; clearMarker(v); alive.forEach((t) => release(t, 1));
+        api.log('絡んでいた連中は「…なんだコイツ」と白けて去っていった。', 'odd'); return;
+      }
+      if (!ev.seen && dp < 11) { ev.seen = true; api.log(`「${pick(GANG_THUG)}」`); setTimeout(() => api.log(`「${pick(GANG_VICTIM)}」`), 1400); }
+      if (!alive.length) {
+        ev.state = 'won'; v.pose = null; setMarker(v, '♪', '#7dffb0');
+        api.log(`「${pick(['た、助かりました…!', 'ありがとうございます…!'])}」`); return;
+      }
+      if (!ev.aggro && (ev.thugs.some((t) => t.hitBy) || alive.some((t) => dist(P, t) < 1.5))) {
+        ev.aggro = true; api.log(`「${pick(['あ? なんだテメェ', 'おい、邪魔すんなよ', 'やんのか、コラ'])}」`);
+      }
+      if (ev.aggro && dp > 16) { ev.aggro = false; ev.thugs.forEach((t) => { t.hitBy = false; }); api.log('「…チッ、逃げやがった」'); }
+      let nt = alive[0]; for (const t of alive) if (dist(t, v) < dist(nt, v)) nt = t;
+      face(v, nt.x, nt.z, dt, 2);
+      for (const t of alive) thugAI(L, ev, t, alive, dt, P, api);
+      ev.talkT -= dt;
+      if (!ev.aggro && ev.seen && dp < 9 && ev.talkT <= 0) { ev.talkT = rand(5, 9); api.log(`「${pick(GANG_THUG)}」`); }
+    } else if (ev.state === 'won') {
+      if (v.mode !== 'script') { ev.state = 'done'; return; }
+      face(v, P.x, P.z, dt);
+      if (dp < 2.6) {
+        ev.state = 'done';
+        const yen = randi(3, 6) * 100; api.S.yen += yen; api.sfx.coin();
+        if (giveHint(L)) api.log(`「本当にありがとう。これ、少しですが…(¥${yen})。それと、下へ行くなら…あっちで見ましたよ」(地図に印)`);
+        else api.log(`「本当にありがとう。これ、少しですが…」 ¥${yen} もらった。`);
+        release(v, 4);
+      }
+    }
+  },
+  snatch(L, ev, dt, P, api) {
+    const v = ev.victim, th = ev.thief, dp = dist(P, v);
+    if (ev.state !== 'done' && ev.state !== 'escaped' && v.mode !== 'script') { ev.state = 'done'; if (th.mode === 'script') release(th, 1); return; }
+    if (ev.state === 'wait') {
+      if (th.mode !== 'script') { ev.state = 'done'; release(v, 2); return; }
+      th.moving = 0; face(th, v.x, v.z, dt);
+      if (dp < 10) {
+        ev.state = 'run'; v.pose = 'sit';
+        api.log('「きゃっ…! ひ、ひったくり! 誰か!」');
+        ev.bag = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.11), lam(0x6a3a20)); ev.bag.position.set(0, -0.62, 0.05); th.p.armL.add(ev.bag);
+        setMarker(th, '!', '#ff6a5a');
+        const ps = L.portals.filter((p) => p.active() && !p.train && !p.odd).sort((a, b) => dist(b, P) - dist(a, P));
+        for (const p of ps) { const path = makePath(L, th.x, th.z, p.x, p.z); if (path && dist(p, th) > 12) { th.path = path; th.pi = 1; break; } }
+        if (!th.path) for (let k = 0; k < 40 && !th.path; k++) { const [x, z] = pick(L.floorCells); if (Math.hypot(x - th.x, z - th.z) > 20) { const pa = makePath(L, th.x, th.z, x + 0.5, z + 0.5); if (pa) { th.path = pa; th.pi = 1; } } }
+        ev.speed = 3.9 + L.A * 0.8;
+      }
+    } else if (ev.state === 'run') {
+      if (th.mode !== 'script') {
+        ev.state = 'dropped'; clearMarker(th);
+        if (ev.bag) { th.p.armL.remove(ev.bag); ev.bag = null; }
+        api.log('バッグが床に転がった。');
+        addPickup(L, 'bag', th.x, th.z, (a) => { ev.state = 'carry'; setMarker(v, '!', '#ffd54a'); a.log('バッグを取り返した。持ち主に返そう。'); a.sfx.coin(); });
+        return;
+      }
+      th.moving = 0; th.pose = 'chase';
+      const done = !th.path || stepPath(L, th, dt, ev.speed);
+      if (dist(P, th) < 3 && Math.random() < dt * 0.6) api.log(`「${pick(['どけっ!', 'しつけぇな!', 'チッ…!'])}」`);
+      if (done) { ev.state = 'escaped'; clearMarker(th); vanish(th, 9999); ev.t = 6; api.log('…ひったくりに逃げられた。', 'odd'); }
+    } else if (ev.state === 'carry') {
+      face(v, P.x, P.z, dt, 2);
+      if (dp < 1.8) {
+        ev.state = 'done'; v.pose = null;
+        const yen = randi(6, 12) * 100; api.S.yen += yen; api.sfx.coin();
+        api.log(`「まあ、ありがとう…! これはお礼に」 ¥${yen} もらった。`);
+        release(v, 5);
+      }
+    } else if (ev.state === 'escaped') {
+      ev.t -= dt;
+      if (ev.t <= 0 && v.mode === 'script') { v.pose = null; release(v, 3); }
+    }
+  },
+  lost(L, ev, dt, P, api) {
+    const n = ev.owner, dp = dist(P, n);
+    if (ev.state !== 'active') return;
+    if (n.mode !== 'script') { ev.state = 'done'; return; }
+    n.yaw += Math.sin(performance.now() / 1300) * dt * 0.8;
+    if (!ev.talked && dp < 3.5) { ev.talked = true; api.log(ev.carry ? '「あっ、それ…!」' : '「定期入れを落としてしまって…この辺で見かけませんでした?」'); }
+    if (ev.carry && dp < 1.8) {
+      ev.state = 'done'; n.pose = null;
+      api.S.water = Math.min(100, api.S.water + 35); api.S.pass = (api.S.pass || 0) + 1; api.sfx.coin();
+      api.log('「ありがとうございます! よかったらこれ…」お茶と回数券を1枚もらった。(次の改札は無料)');
+      release(n, 4);
+    }
+  },
+  fare(L, ev, dt, P, api) {
+    const n = ev.n, dp = dist(P, n);
+    if (ev.state !== 'active') return;
+    if (n.mode !== 'script') { ev.state = 'done'; return; }
+    if (dp < 6) face(n, P.x, P.z, dt, 2);
+    if (!ev.talked && dp < 3.5) { ev.talked = true; api.log('「あの…すみません。切符代が200円足りなくて…」'); }
+  },
+};
+
+function thugAI(L, ev, t, alive, dt, P, api) {
+  t.moving = 0;
+  if (t.stagT > 0) { t.atk = 0; t.pose = null; return; }
+  t.cd -= dt;
+  if (t.atk > 0) {
+    t.atk -= dt; t.pose = 'windup'; face(t, P.x, P.z, dt, 6);
+    if (t.atk <= 0) {
+      t.pose = 'punch'; t.punchT = 0.25; t.cd = rand(1.0, 1.7);
+      if (dist(P, t) < 1.45 && P.jy < 0.7) api.hurt(6, t.x, t.z, '殴られた!');
+    }
+    return;
+  }
+  if (t.punchT > 0) { t.punchT -= dt; return; }
+  // 仲間どうし重ならない
+  for (const o of alive) if (o !== t) { const d = dist(o, t); if (d > 0 && d < 0.6) { t.x += (t.x - o.x) / d * (0.6 - d) * 0.5; t.z += (t.z - o.z) / d * (0.6 - d) * 0.5; } }
+  if (!ev.aggro) {
+    if (Math.hypot(t.homeX - t.x, t.homeZ - t.z) > 0.15) { t.pose = null; steer(L, t, t.homeX, t.homeZ, 1.4, dt); }
+    else { t.pose = 'taunt'; face(t, ev.victim.x, ev.victim.z, dt); }
+    return;
+  }
+  t.pose = null;
+  const d = dist(P, t);
+  if (d > 0.95) steer(L, t, P.x, P.z, 2.7, dt); else face(t, P.x, P.z, dt, 6);
+  if (d < 1.15 && t.cd <= 0) t.atk = 0.42;
+}
+
+// ===== 外から呼ぶもの =====
+function initTroubles(L, P, S) {
+  L.troubles = []; L.pickups = []; L.hintPos = null; L.guards = []; L.scripted = [];
+  if (L.plan.stage !== 'final') {
+    const kinds = L.floor === 1 ? ['gang', pick(['snatch', 'lost', 'fare'])] : shuffle(['gang', 'snatch', 'lost', 'fare']).slice(0, randi(1, 2));
+    for (const k of kinds) { try { MAKE[k](L); } catch (e) { console.warn('trouble', k, e); } }
+  }
+  L.guardT = 4;   // 階に着いてすぐは来ない
+}
+
+function updateTroubles(L, dt, P, api) {
+  for (const ev of L.troubles) UPD[ev.kind](L, ev, dt, P, api);
+  // 拾える物
+  const now = performance.now() / 1000;
+  for (let k = L.pickups.length - 1; k >= 0; k--) {
+    const pk = L.pickups[k];
+    pk.item.position.y = 0.02 + Math.abs(Math.sin(now * 3)) * 0.04; pk.item.rotation.y += dt * 1.5;
+    pk.spark.material.opacity = 0.55 + Math.sin(now * 6) * 0.35;
+    pk.nope = (pk.nope || 0) - dt;
+    if (Math.hypot(P.x - pk.x, P.z - pk.z) < 0.75 && P.jy < 0.6 && pk.nope <= 0) {
+      if (pk.onPick(api) === false) { pk.nope = 3; api.log('これ以上は持てない。(缶は4本まで)'); continue; }
+      L.group.remove(pk.grp); L.pickups.splice(k, 1);
+    }
+  }
+  // カツアゲされて手を上げている人
+  for (let k = L.scripted.length - 1; k >= 0; k--) {
+    const s = L.scripted[k];
+    s.t -= dt;
+    if (s.n.mode !== 'script') { L.scripted.splice(k, 1); continue; }
+    if (s.t <= 0) { L.scripted.splice(k, 1); s.n.pose = null; s.n.role = null; fleeFrom(L, s.n, P); }
+  }
+  updateGuards(L, dt, P, api);
+}
+
+// 話しかける・渡すなど([E])。何かしたら true
+function troubleInteract(L, P, api) {
+  for (const ev of L.troubles) {
+    if (ev.kind !== 'fare' || ev.state !== 'active' || dist(P, ev.n) > 2.2) continue;
+    if (api.S.yen < 200) { api.log('…渡せるお金がない。(¥200)'); api.sfx.deny(); return true; }
+    api.S.yen -= 200; ev.state = 'done'; clearMarker(ev.n); ev.n.pose = null; api.sfx.coin();
+    const r = Math.random();
+    if (L.A > 0.6 && r < 0.3) { giveHint(L); api.log('「…ありがとう」受け取った手が、ひどく冷たかった。(地図に印)', 'odd'); vanish(ev.n, rand(30, 60)); return true; }
+    if (r < 0.5 && giveHint(L)) api.log('「助かります! お礼に…本当の下り口、あっちで見ましたよ」(地図に印)');
+    else if (r < 0.85) { api.S.boost = 40; api.log('「ありがとう! これ、さっき当たったやつです」エナドリをもらった。(40秒 早歩き)'); }
+    else api.log('「ありがとうございます!」深々と頭を下げられた。');
+    release(ev.n, 3);
+    return true;
+  }
+  return false;
+}
+function troublePrompt(L, P, IS_TOUCH) {
+  for (const ev of L.troubles) {
+    if (ev.kind === 'fare' && ev.state === 'active' && dist(P, ev.n) < 2.2) return `<b>切符代が足りない人</b><div data-act="talk">${IS_TOUCH ? 'タップで' : '[E] '}¥200 渡す</div>`;
+  }
+  return null;
+}
+
+// ===== カツアゲ =====
+// 目の前の人(倒れている人も)からお金を巻き上げる。手配度が上がる
+function extortTarget(L, P, view) {
+  let best = null, bd = 1.9;
+  for (const n of L.npcs) {
+    if (n.mode === 'gone' || n.mode === 'getup' || n.robbed || n.odd === 'guard' || n.role === 'thug' || n.role === 'thief') continue;
+    if (n.mode === 'script' && n.role) continue;   // 困っている人からは取らない
+    const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz);
+    if (d > bd || (dx * view.fx + dz * view.fz) / (d || 1) < 0.45) continue;
+    bd = d; best = n;
+  }
+  return best;
+}
+function extort(L, n, P, api) {
+  n.robbed = true;
+  const down = n.mode === 'down';
+  let yen = 0, msg;
+  if (n.odd) { msg = pick(['財布の中身は、古い切符が一枚だけだった。', 'ポケットから出てきたのは、湿った砂だった。', '「……」差し出された財布は、空っぽだった。']); }
+  else {
+    yen = (n.lk.cap ? randi(2, 4) : n.lk.bag === 'brief' ? randi(3, 10) : randi(1, 6)) * 50 + (Math.random() < 0.06 ? 1000 : 0);
+    msg = down ? `倒れている人の財布から ¥${yen} 抜き取った。` : `「ひっ…これで勘弁してください」 ¥${yen} 巻き上げた。`;
+  }
+  api.S.yen += yen;
+  const before = Math.floor(api.S.wanted);
+  api.S.wanted = Math.min(5, api.S.wanted + (n.lk.cap ? 1.5 : 1));
+  api.log(msg, n.odd ? 'odd' : undefined); if (yen) api.sfx.coin();
+  const after = Math.floor(api.S.wanted);
+  if (after > before) api.log(`手配度が上がった。${'★'.repeat(after)}${after >= 3 ? ' …どこかで無線の音がする。' : ''}`, after >= 3 ? 'odd' : undefined);
+  if (!down) {
+    n.goal && n.goal.poi && (n.goal.poi.busy = null);
+    n.goal = null; n.path = null; n.mode = 'script'; n.moving = 0; n.pose = 'handsup';
+    n.yaw = Math.atan2(P.x - n.x, P.z - n.z);
+    L.scripted.push({ n, t: 0.9 });
+  }
+}
+
+// ===== 恐怖の警備員 =====
+function guardLook() {
+  return { skin: 0x050505, hair: 0x050505, top: 0x0b0d14, bottom: 0x0b0d14, cap: true, scale: 1.22, speed: 1 };
+}
+function spawnGuard(L, P, view, api) {
+  for (let k = 0; k < 60; k++) {
+    const [x, z] = pick(L.floorCells), cx = x + 0.5, cz = z + 0.5, d = Math.hypot(cx - P.x, cz - P.z);
+    if (d < 22 || d > 50 || !navOK(L, x, z)) continue;
+    if (((cx - P.x) * view.fx + (cz - P.z) * view.fz) / d > 0.2) continue;   // 見ていない方から来る
+    if (!makePath(L, cx, cz, P.x, P.z)) continue;
+    const g = newNPC(L, guardLook(), cx, cz, 0, { odd: 'guard', role: 'guard', hp: 6, downT: 2.6, opts: { faceless: true } });
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.016, 0.01), bas(0xff2020)); e.position.set(s * 0.042, 0.015, 0.108); g.p.head.add(e); }
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), bas(0xfff2b0)); lamp.rotation.x = Math.PI / 2; lamp.position.set(0, -0.55, 0.12); g.p.armR.add(lamp);
+    g.onGetUp = (n) => { n.mode = 'script'; n.hp = 6; };
+    g.repath = 0;
+    L.guards.push(g);
+    api.log(pick(['どこかで、重い足音がした。…警備員が来た。', '無線のノイズ。「…該当者、発見」', '懐中電灯の光が、通路の奥で揺れた。']), 'odd');
+    api.sfx.alarm?.();
+    return g;
+  }
+  return null;
+}
+function updateGuards(L, dt, P, api) {
+  const S = api.S, view = api.view;
+  const want = S.wanted >= 3 ? Math.min(3, Math.floor(S.wanted) - 2) : 0;
+  L.guards = L.guards.filter((g) => g.mode !== 'gone');
+  L.guardT -= dt;
+  if (L.guards.length < want && L.guardT <= 0) { L.guardT = 6; spawnGuard(L, P, view, api); }
+  // 手配度が下がったら、見ていない所で消える
+  if (L.guards.length > want) for (const g of L.guards) {
+    const d = dist(g, P);
+    if (((g.x - P.x) * view.fx + (g.z - P.z) * view.fz) / (d || 1) < 0 || d > 30) { vanish(g, 9999); break; }
+  }
+  let near = 99;
+  for (const g of L.guards) {
+    const d = dist(g, P); near = Math.min(near, d);
+    if (g.mode !== 'script') continue;
+    g.moving = 0; g.pose = 'chase';
+    if (g.stagT > 0) continue;
+    if (d < 0.85 && P.jy < 0.9) { api.caught(g); return; }
+    g.repath -= dt;
+    if (g.repath <= 0 || !g.path || g.pi >= g.path.length) {
+      g.repath = d < 6 ? 0.25 : 0.7;
+      g.path = makePath(L, g.x, g.z, P.x, P.z); g.pi = 1;
+    }
+    const sp = 4.7 + S.wanted * 0.22;
+    if (d < 2.2) steer(L, g, P.x, P.z, sp, dt);
+    else if (g.path) stepPath(L, g, dt, sp);
+  }
+  L.guardNear = near;
+}
+function clearGuards(L) { for (const g of L.guards) vanish(g, 9999); L.guards = []; L.guardT = 20; }
+
+  return { addPickup, initTroubles, updateTroubles, troubleInteract, troublePrompt, extortTarget, extort, clearGuards };
+})();
+
+// ===== items.js =====
+__m.items = (() => {
+// 未鑑定アイテム: 拾った缶や瓶は、飲むまで中身がわからない。
+// 見た目(ラベル)と中身の対応は1回のプレイごとにシャッフルされる。ラベルの文字は信用できない。
+
+const { pick, FONT } = __m.props;
+const { randi, shuffle } = __m.grid;
+const { addPickup } = __m.troubles;
+
+const MAX_INV = 4;
+
+// 見た目
+const LOOKS = [
+  { id: 'blueCold', label: '青い缶「つめた〜い」', col: 0x3a7ad8, cold: true },
+  { id: 'whiteCold', label: '白い缶「つめた〜い 微炭酸」', col: 0xe8e8e8, cold: true },
+  { id: 'redHot', label: '赤い缶「あったか〜い」', col: 0xc83a2a },
+  { id: 'silver', label: 'ラベルの剥がれた銀の缶', col: 0xb8bcc0 },
+  { id: 'green', label: '緑の小瓶', col: 0x3a8a4a },
+  { id: 'black', label: '黒い缶「濃厚」', col: 0x1a1a1a },
+  { id: 'yellow', label: '黄色い缶「ビタミン」', col: 0xe8c82a },
+  { id: 'pink', label: 'ピンクの缶「恋の味」', col: 0xe87aa8 },
+  { id: 'purple', label: '紫の缶(読めない文字)', col: 0x7a3a9a },
+  { id: 'clear', label: '透明なペットボトル', col: 0xcfe8f0 },
+];
+// 中身(trap: ハズレ)
+const KINDS = [
+  { id: 'water', name: '天然水', fx: (c) => { c.S.water += 35; return '…ただの水だった。おいしい。(水分 +35)'; } },
+  { id: 'gale', name: '疾風ソーダ', fx: (c) => { c.P.mom = 1; c.S.gale = 30; c.sfx.boost(); return '体が勝手に前へ出る!(30秒 超加速)'; } },
+  { id: 'energy', name: 'エナドリ', fx: (c) => { c.S.water += 15; c.S.boost = Math.max(c.S.boost, 40); return '足が軽い。(40秒 早歩き)'; } },
+  { id: 'map', name: '地図ラムネ', fx: (c) => { c.L.explored.fill(1); c.L.mapDirty = true; return 'ビー玉の中に、この階の構内図が見えた。'; } },
+  { id: 'stealth', name: '気配消しコーヒー', fx: (c) => { c.S.wanted = Math.max(0, c.S.wanted - 2); return '自分の影が薄くなった気がする。(手配度 ↓↓)'; } },
+  { id: 'money', name: '金運コーラ', fx: (c) => { const y = randi(2, 8) * 100; c.S.yen += y; c.sfx.coin(); return `缶の底に硬貨が貼りついていた。(¥${y})`; } },
+  { id: 'appraise', name: '鑑定サイダー', fx: (c) => { for (const lid of c.S.items.inv) c.S.items.known.add(c.S.items.map[lid]); return '頭が冴えわたる。持っている缶の中身が全部わかった。'; } },
+  { id: 'hotsoda', name: 'あったか炭酸', trap: true, fx: (c) => { c.S.water = Math.max(0, c.S.water - 15); c.S.stun = 2.5; c.sfx.hurt(); return 'プシュッ…あったかい炭酸が噴き出した。殺意がわいた。(水分 -15)'; } },
+  { id: 'alarm', name: '防犯ブザー缶', trap: true, fx: (c) => { c.S.wanted = Math.min(5, c.S.wanted + 1.5); c.sfx.alarm(); return 'ビーーーッ!! 開けた瞬間、防犯ブザーが鳴り響いた。(手配度 ↑)'; } },
+  { id: 'sleepy', name: 'ねむけ麦茶', trap: true, fx: (c) => { c.S.water += 10; c.S.slow = 12; return '体が重い…まぶたも重い。(12秒 足が遅くなる)'; } },
+];
+const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));
+const LOOK = Object.fromEntries(LOOKS.map((l) => [l.id, l]));
+
+// プレイ開始時: 見た目と中身の対応を決める
+function newItemRun(S) {
+  const kinds = shuffle(KINDS.map((k) => k.id));
+  const map = {};
+  LOOKS.forEach((l, i) => { map[l.id] = kinds[i]; });
+  // 「つめた〜い」と書いてある缶のどれかは、必ずあったか炭酸
+  const cold = pick(LOOKS.filter((l) => l.cold)).id, was = Object.keys(map).find((k) => map[k] === 'hotsoda');
+  [map[cold], map[was]] = [map[was], map[cold]];
+  S.items = { map, known: new Set(), inv: [], sel: 0 };
+}
+const itemName = (S, lid) => {
+  const k = S.items.map[lid];
+  return S.items.known.has(k) ? `${KIND[k].name}` : LOOK[lid].label;
+};
+const itemLabel = (lid) => LOOK[lid].label;
+const isKnown = (S, lid) => S.items.known.has(S.items.map[lid]);
+
+function canMesh(col) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.13, 12), new THREE.MeshLambertMaterial({ color: col, emissive: 0x111111 }));
+  body.position.y = 0.065; g.add(body);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.012, 12), new THREE.MeshLambertMaterial({ color: 0xc8ccd0 }));
+  top.position.y = 0.136; g.add(top);
+  return g;
+}
+// 床に缶を置く(拾うと持ち物へ)
+function dropCan(L, S, x, z, lid = pick(LOOKS).id) {
+  return addPickup(L, 'can', x, z, (api) => {
+    if (S.items.inv.length >= MAX_INV) return false;
+    S.items.inv.push(lid);
+    api.log(`${itemName(S, lid)} を拾った。${isKnown(S, lid) ? '' : '(中身は飲むまでわからない)'}`); api.sfx.coin();
+    return true;
+  }, canMesh(LOOK[lid].col));
+}
+function giveCan(S, lid = pick(LOOKS).id) {
+  if (S.items.inv.length >= MAX_INV) return null;
+  S.items.inv.push(lid); return lid;
+}
+function placeCans(L, S) {
+  const n = randi(2, 4);
+  for (let k = 0, tries = 0; k < n && tries < 60; tries++) {
+    const [x, z] = pick(L.floorCells);
+    if (L.block[z * L.W + x] || L.navBlock[z * L.W + x] || Math.hypot(x - L.spawn.x, z - L.spawn.z) < 6) continue;
+    dropCan(L, S, x + 0.5, z + 0.5); k++;
+  }
+}
+// 選んでいる缶を飲む
+function drinkSelected(c) {
+  const it = c.S.items;
+  if (!it.inv.length) { c.log('持っている缶がない。'); return; }
+  it.sel = Math.min(it.sel, it.inv.length - 1);
+  const lid = it.inv.splice(it.sel, 1)[0], kid = it.map[lid], kd = KIND[kid];
+  const wasKnown = it.known.has(kid);
+  it.known.add(kid);
+  if (it.sel >= it.inv.length) it.sel = Math.max(0, it.inv.length - 1);
+  c.sfx.vend();
+  const msg = kd.fx(c);
+  c.S.water = Math.min(100, Math.max(0, c.S.water));
+  c.log(`${LOOK[lid].label}${wasKnown ? '' : ` は【${kd.name}】だった`}:${msg}`, kd.trap ? 'odd' : undefined);
+}
+
+  return { MAX_INV, itemName, itemLabel, isKnown, newItemRun, dropCan, giveCan, placeCans, drinkSelected };
 })();
 
 // ===== main.js =====
 __m.main = (() => {
 
 const { buildLevel, updateLevel, heightAt, wellLocal, drawMap, glitch, FLOOR, DOWN, UP, WALL, GOAL } = __m.level;
-const { initNPCs, updateNPCs } = __m.npc;
+const { initNPCs, updateNPCs, hitNPC } = __m.npc;
+const { initTroubles, updateTroubles, troubleInteract, troublePrompt, extortTarget, extort, clearGuards } = __m.troubles;
+const { newItemRun, placeCans, dropCan, giveCan, drinkSelected, itemName, isKnown, MAX_INV } = __m.items;
 const { sealFake } = __m.descents;
 const { drawPanel } = __m.props;
 
-const EYE = 1.6, PR = 0.25;
+const EYE = 1.6, PR = 0.25, GRAV = 15, SLIDE_T = 0.7;
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -3536,6 +4281,11 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 140);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
+// 一人称のこぶし
+const fist = new THREE.Group();
+{ const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.42), new THREE.MeshLambertMaterial({ color: 0x2a3550 })); arm.position.z = 0.22; fist.add(arm);
+  fist.add(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.11), new THREE.MeshLambertMaterial({ color: 0xf1c8a6 }))); }
+fist.visible = false; camera.add(fist);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8478, 1.7);
 scene.add(hemi);
 scene.fog = new THREE.Fog(0x15181c, 18, 75);
@@ -3547,8 +4297,16 @@ addEventListener('resize', () => {
 
 // ===== 状態 =====
 let L = null;
-const S = { floor: 1, water: 100, yen: 400, boost: 0, t: 0 };
+const S = { floor: 1, water: 100, yen: 400, boost: 0, t: 0, wanted: 0, pass: 0, gale: 0, slow: 0, stun: 0 };
+newItemRun(S);
 const P = { x: 0, z: 0, y: 0, yaw: 0, pitch: 0, bob: 0, descY: 0 };
+// 縦の動き・スライディング・助走・被弾など
+function resetBody() {
+  Object.assign(P, { jy: 0, vy: 0, air: false, dashJ: false, slideT: 0, slideCD: 0, slideV: 0, sdx: 0, sdz: 0, crouched: false, crouchV: 0,
+    mom: 0, avx: 0, avz: 0, kbx: 0, kbz: 0, invT: 0, hurtT: 0, atkT: 0, atkCD: 0, lastVx: 0, lastVz: 0, speed: 0, sinceLand: 9, prevDash: false, hops: 0, roll: 0 });
+  P.jumpId = P.jumpId || 0; P.slideId = P.slideId || 0;
+}
+resetBody();
 let state = 'title'; // title | play | descend | card | clear
 let stTimer = 0, descWell = null, warpMode = false;
 const ctx = { clockMin: 24 };
@@ -3567,8 +4325,11 @@ function applyAtmosphere() {
 function enterFloor(f) {
   L = buildLevel(f, scene, L);
   P.x = L.spawn.x; P.z = L.spawn.z; P.yaw = L.spawn.yaw; P.pitch = 0; P.descY = 0; P.y = 0; P.lastX = undefined;
+  resetBody();
   L.lowSpec = IS_TOUCH;
   initNPCs(L, P);
+  initTroubles(L, P, S);
+  placeCans(L, S);
   applyAtmosphere();
   oddT = rand(30, 60);
   document.documentElement.style.setProperty('--line', L.line.color);
@@ -3582,7 +4343,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') $('map').classList.toggle('big');
   if (/^Digit[123]$/.test(e.code)) buy(+e.code.slice(5) - 1);
   if (e.code === 'KeyF') copyBoard();
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); }
+  if (e.code === 'KeyC' && !e.repeat) slide();
+  if (e.code === 'KeyE' && !e.repeat) interact();
+  if (e.code === 'KeyJ' && !e.repeat) attack();
+  if (e.code === 'KeyQ' && !e.repeat) drink();
+  if (e.code === 'Tab') { e.preventDefault(); if (S.items.inv.length) S.items.sel = (S.items.sel + 1) % S.items.inv.length; }
 });
+addEventListener('mousedown', (e) => { if (e.button === 0 && document.pointerLockElement === renderer.domElement && state === 'play') attack(); });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function lockPointer() { try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch (e) { /* 埋め込み環境では無視 */ } }
@@ -3629,9 +4397,19 @@ const endPointer = (e) => {
 };
 addEventListener('pointerup', endPointer); addEventListener('pointercancel', endPointer);
 $('btnMap').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (state === 'play') $('map').classList.toggle('big'); });
+$('inv').addEventListener('pointerdown', (e) => {
+  const sl = e.target.closest('[data-i]'); if (!sl || state !== 'play') return;
+  e.preventDefault(); e.stopPropagation();
+  const i = +sl.dataset.i;
+  if (S.items.sel === i) drink(); else S.items.sel = i;
+});
+for (const [id, fn] of [['btnAtk', () => attack()], ['btnJump', () => jump()], ['btnSlide', () => slide()]]) {
+  $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (state === 'play') fn(); });
+}
 $('prompt').addEventListener('pointerdown', (e) => {
   if (state !== 'play') return;
   if (e.target.closest('[data-act="board"]')) { e.preventDefault(); copyBoard(); return; }
+  if (e.target.closest('[data-act="talk"]')) { e.preventDefault(); interact(); return; }
   const item = e.target.closest('[data-k]'); if (!item) return;
   e.preventDefault(); buy(+item.dataset.k);
 });
@@ -3677,6 +4455,15 @@ const sfx = {
   melody: () => { const k = detune(); [784, 988, 1175, 988, 784, 880, 988, 784].forEach((f, i) => tone(f * k, 0.22, 'triangle', 0.04, i * 0.24)); },
   step: () => tone(rand(140, 180), 0.04, 'triangle', 0.012),
   deny: () => tone(150, 0.15, 'square', 0.04),
+  swing: () => tone(rand(260, 320), 0.07, 'triangle', 0.03),
+  hit: (big) => { tone(big ? 70 : 110, 0.14, 'square', 0.09); tone(big ? 50 : 80, 0.2, 'triangle', 0.08, 0.02); },
+  jump: (dash) => { tone(dash ? 520 : 400, 0.08, 'sine', 0.035); if (dash) tone(780, 0.1, 'sine', 0.03, 0.05); },
+  land: () => tone(120, 0.06, 'triangle', 0.05),
+  slide: () => { tone(180, 0.3, 'sawtooth', 0.018); tone(140, 0.35, 'triangle', 0.03); },
+  hurt: () => { tone(110, 0.22, 'sawtooth', 0.08); tone(80, 0.3, 'square', 0.05, 0.05); },
+  boost: () => { tone(660, 0.07, 'square', 0.03); tone(990, 0.12, 'square', 0.03, 0.06); },
+  alarm: () => { [0, 0.35, 0.7].forEach((w) => { tone(880, 0.2, 'square', 0.04, w); tone(660, 0.15, 'square', 0.04, w + 0.18); }); },
+  heart: (v) => { tone(55, 0.12, 'sine', v); tone(50, 0.14, 'sine', v * 0.8, 0.18); },
 };
 
 // ===== UI =====
@@ -3752,6 +4539,19 @@ function drawMinimap(dt) {
     const bx = ox + b.x * s, by = oy + b.z * s;
     mapG.fillStyle = '#fff'; mapG.fillRect(bx - 5, by - 4, 10, 8); mapG.fillStyle = '#1e2733'; mapG.fillRect(bx - 3, by - 2, 6, 4);
   }
+  const ex = (x, z) => L.explored[Math.floor(z) * L.W + Math.floor(x)];
+  mapG.strokeStyle = '#ffb030'; mapG.lineWidth = 2;
+  for (const b of L.lowBars) if (ex(b.x, b.z)) { mapG.beginPath(); mapG.moveTo(ox + (b.x - b.hx) * s, oy + (b.z - b.hz) * s); mapG.lineTo(ox + (b.x + b.hx) * s, oy + (b.z + b.hz) * s); mapG.stroke(); }
+  mapG.fillStyle = 'rgba(140,210,255,.35)';
+  for (const w of L.wetZones) if (ex(w.x, w.z)) mapG.fillRect(ox + w.x0 * s, oy + w.z0 * s, (w.x1 - w.x0) * s, (w.z1 - w.z0) * s);
+  for (const n of L.npcs) if (n.marker && n.mode !== 'gone' && ex(n.x, n.z)) { mapG.fillStyle = n.markerCol; mapG.beginPath(); mapG.arc(ox + n.x * s, oy + n.z * s, 4, 0, 7); mapG.fill(); }
+  for (const pk of L.pickups) if (ex(pk.x, pk.z) && Math.hypot(pk.x - P.x, pk.z - P.z) < 10) { mapG.fillStyle = '#fff3b0'; mapG.fillRect(ox + pk.x * s - 2, oy + pk.z * s - 2, 4, 4); }
+  if (L.hintPos) {
+    const r = 6 + Math.sin(S.t * 4) * 2;
+    mapG.strokeStyle = '#3dff8a'; mapG.lineWidth = 2.5; mapG.beginPath(); mapG.arc(ox + L.hintPos.x * s, oy + L.hintPos.z * s, r, 0, 7); mapG.stroke();
+  }
+  // 警備員はいつでも見える(赤)
+  for (const g of L.guards) if (g.mode !== 'gone') { mapG.fillStyle = '#ff3030'; mapG.beginPath(); mapG.arc(ox + g.x * s, oy + g.z * s, 4.5, 0, 7); mapG.fill(); }
   mapG.save(); mapG.translate(ox + P.x * s, oy + P.z * s); mapG.rotate(-P.yaw);
   mapG.fillStyle = '#ff4d4d'; mapG.beginPath(); mapG.moveTo(0, -8); mapG.lineTo(5, 6); mapG.lineTo(-5, 6); mapG.fill();
   mapG.restore();
@@ -3781,11 +4581,19 @@ function updateHUD() {
   if (!L.hudStation || Math.random() < 0.01) L.hudStation = `${L.line.name} ${st}駅`;
   $('station').textContent = L.hudStation;
   $('wtb').style.width = `${S.water}%`;
-  $('yen').textContent = `¥${S.yen}`;
+  $('yen').innerHTML = `¥${S.yen}${S.pass ? `<small> 回数券×${S.pass}</small>` : ''}`;
+  const it = S.items;
+  const ih = it.inv.length ? it.inv.map((lid, i) => `<div data-i="${i}" class="${i === it.sel ? 'sel' : ''}${isKnown(S, lid) ? ' known' : ''}">${itemName(S, lid)}</div>`).join('') + `<small>${IS_TOUCH ? '選んだ缶をもう一度タップで飲む' : '[Q] 飲む / [Tab] 選ぶ'}</small>` : '';
+  if ($('inv').dataset.html !== ih) { $('inv').innerHTML = ih; $('inv').dataset.html = ih; }
+  const wl = Math.floor(S.wanted);
+  $('wanted').innerHTML = S.wanted > 0.05 ? `手配度 <b>${'★'.repeat(wl)}</b>${'☆'.repeat(5 - wl)}` : '';
+  $('wanted').classList.toggle('hot', wl >= 3);
+  $('mmb').style.width = `${Math.round(Math.max(P.mom, clamp((P.speed - 6) / 7, 0, 1)) * 100)}%`;
+  $('combo').textContent = P.hops >= 2 ? `ホップ ×${P.hops}` : P.slideT > 0 ? 'スライディング' : P.crouched ? 'かがみ歩き' : P.mom > 0.95 ? '最高速!' : '';
   const hh = Math.floor(ctx.clockMin / 60) % 24, mm = Math.floor(ctx.clockMin % 60);
   const clock = `${hh}:${String(mm).padStart(2, '0')}`;
-  $('boost').textContent = S.boost > 0 ? `早歩き ${Math.ceil(S.boost)}s` : S.water <= 0 ? '喉がからからだ…足が重い' : clock;
-  $('boost').style.color = S.boost > 0 ? '#7dffb0' : S.water <= 0 ? '#ff9a7a' : '#aab';
+  $('boost').textContent = S.stun > 0 ? 'ゲホッ…熱い…' : S.slow > 0 ? `ねむい… ${Math.ceil(S.slow)}s` : S.gale > 0 ? `超加速 ${Math.ceil(S.gale)}s` : S.boost > 0 ? `早歩き ${Math.ceil(S.boost)}s` : S.water <= 0 ? '喉がからからだ…足が重い' : clock;
+  $('boost').style.color = S.stun > 0 || S.slow > 0 ? '#ff9a7a' : S.gale > 0 || S.boost > 0 ? '#7dffb0' : S.water <= 0 ? '#ff9a7a' : '#aab';
   const v = nearestVending();
   if (v) {
     $('prompt').classList.remove('hidden');
@@ -3796,7 +4604,15 @@ function updateHUD() {
     $('prompt').classList.remove('hidden');
     const html = `<b>構内図</b><div data-act="board" class="${L.mapCopied ? 'so' : ''}">${IS_TOUCH ? 'タップで' : '[F] '}地図に書き写す</div>`;
     if ($('prompt').dataset.html !== html) { $('prompt').innerHTML = html; $('prompt').dataset.html = html; }
-  } else $('prompt').classList.add('hidden');
+  } else {
+    const tp = troublePrompt(L, P, IS_TOUCH);
+    const ex = tp ? null : extortTarget(L, P, { fx: -Math.sin(P.yaw), fz: -Math.cos(P.yaw) });
+    const html = tp || (ex ? `<b>${ex.mode === 'down' ? '倒れている人' : 'カツアゲ'}</b><div data-act="talk">${IS_TOUCH ? 'タップで' : '[E] '}${ex.mode === 'down' ? '財布を探る' : 'お金を出させる'} <span style="color:#ff9a7a">(手配度↑)</span></div>` : null);
+    if (html) {
+      $('prompt').classList.remove('hidden');
+      if ($('prompt').dataset.html !== html) { $('prompt').innerHTML = html; $('prompt').dataset.html = html; }
+    } else $('prompt').classList.add('hidden');
+  }
 }
 
 // ===== 移動・当たり判定 =====
@@ -3830,16 +4646,34 @@ function walkable(x, z) {
   if (tt === DOWN) return !L.wells[L.well[Math.floor(z) * L.W + Math.floor(x)]].sealed;
   return false;
 }
-function hits(x, z, r) {
+// pl=true: プレイヤー本人(高さのある障害物は跳べば越えられる、低いシャッターはかがめば通れる)
+function hits(x, z, r, pl = false) {
   if (!walkable(x - r, z - r) || !walkable(x + r, z - r) || !walkable(x - r, z + r) || !walkable(x + r, z + r)) return true;
-  for (const o of L.obstacles) if (Math.abs(x - o.x) < o.hx + r && Math.abs(z - o.z) < o.hz + r) return true;
+  for (const o of L.obstacles) {
+    if (pl && o.h !== undefined && P.jy >= o.h - 0.04) continue;
+    if (Math.abs(x - o.x) < o.hx + r && Math.abs(z - o.z) < o.hz + r) return true;
+  }
+  if (pl && !P.crouched) for (const b of L.lowBars) if (Math.abs(x - b.x) < b.hx + r && Math.abs(z - b.z) < b.hz + r) return true;
   return false;
 }
+const inLowBar = (x, z) => L.lowBars.some((b) => Math.abs(x - b.x) < b.hx + PR && Math.abs(z - b.z) < b.hz + PR);
+const inWet = (x, z) => L.wetZones.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1);
+// 足元の高さ(改札機の上などに乗れる)。ref より上にある物は足場にならない
+function groundAt(x, z, ref) {
+  let g = 0; const r = PR * 0.7;
+  for (const o of L.obstacles) if (o.h !== undefined && o.h <= ref + 0.05 && Math.abs(x - o.x) < o.hx + r && Math.abs(z - o.z) < o.hz + r) g = Math.max(g, o.h);
+  return g;
+}
 let upMsgT = 0;
+// 速いときにすり抜けないよう、細かく区切って動かす
 function move(dx, dz) {
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
+  for (let i = 0; i < n; i++) move1(dx / n, dz / n);
+}
+function move1(dx, dz) {
   const blocked = [];
-  if (!hits(P.x + dx, P.z, PR)) P.x += dx; else if (dx) blocked.push([P.x + dx + Math.sign(dx) * PR, P.z]);
-  if (!hits(P.x, P.z + dz, PR)) P.z += dz; else if (dz) blocked.push([P.x, P.z + dz + Math.sign(dz) * PR]);
+  if (!hits(P.x + dx, P.z, PR, true)) P.x += dx; else if (dx) blocked.push([P.x + dx + Math.sign(dx) * PR, P.z]);
+  if (!hits(P.x, P.z + dz, PR, true)) P.z += dz; else if (dz) blocked.push([P.x, P.z + dz + Math.sign(dz) * PR]);
   for (const [bx, bz] of blocked) {
     if (cellT(bx, bz) === UP && upMsgT <= 0) {
       const wl = L.wells[L.well[Math.floor(bz) * L.W + Math.floor(bx)]];
@@ -3853,11 +4687,108 @@ function whereWell() {
   return L.wells[L.well[Math.floor(P.z) * L.W + Math.floor(P.x)]];
 }
 
+// ===== アクション =====
+function land(g, running) {
+  P.jy = g; P.vy = 0; P.air = false; sfx.land();
+  P.prevDash = P.dashJ;
+  // ダッシュジャンプを走ったまま着地 → 勢いが増える(連続ホップでどんどん速く)
+  if (P.dashJ && running) { P.hops++; P.mom = Math.min(1, P.mom + 0.22); if (P.hops >= 2) sfx.boost(); }
+  P.dashJ = false; P.sinceLand = 0;
+}
+function jump() {
+  if (state !== 'play' || P.air || (P.crouched && P.slideT <= 0)) return;
+  const sp = Math.hypot(P.lastVx, P.lastVz), fromSlide = P.slideT > 0;
+  if (fromSlide && inLowBar(P.x, P.z)) return;   // シャッターの下では立てない
+  const dash = sp > 5 || fromSlide;
+  P.air = true; P.dashJ = dash; P.jumpId++;
+  P.vy = dash ? 5.7 : 3.7;
+  // スライディング中に跳ぶと勢いをそのまま持ち越す(スライドジャンプ)
+  const k = fromSlide ? 1.15 : dash ? 1.1 : 1, cap = 14;
+  P.avx = P.lastVx * k; P.avz = P.lastVz * k;
+  const a = Math.hypot(P.avx, P.avz); if (a > cap) { P.avx *= cap / a; P.avz *= cap / a; }
+  if (fromSlide) { P.slideT = 0; P.slideCD = 0.15; }
+  sfx.jump(dash);
+}
+function slide() {
+  if (state !== 'play' || P.air || P.slideT > 0 || P.slideCD > 0) return;
+  const sp = Math.hypot(P.lastVx, P.lastVz);
+  if (sp < 2) return;
+  P.sdx = P.lastVx / sp; P.sdz = P.lastVz / sp;
+  // 着地の直後に滑り込むと初速アップ
+  const perfect = P.sinceLand < 0.22 && P.prevDash;
+  P.slideV = Math.min(13, Math.max(9.5, sp * 1.25) * (perfect ? 1.2 : 1));
+  P.slideT = SLIDE_T; P.slideId++;
+  if (perfect) { sfx.boost(); flashCombo('着地スライド!'); }
+  sfx.slide();
+}
+let comboT = 0;
+function flashCombo(t) { $('combo').dataset.flash = t; comboT = 1.2; }
+const viewDir = () => ({ fx: -Math.sin(P.yaw), fz: -Math.cos(P.yaw) });
+function attack() {
+  if (state !== 'play' || P.atkCD > 0) return;
+  P.atkCD = 0.42; P.atkT = 0.28; sfx.swing();
+  const v = viewDir();
+  // 絡んでくる相手・警備員を優先し、困っている人はなるべく巻き込まない
+  let best = null, bs = 99;
+  for (const n of L.npcs) {
+    if (n.mode === 'gone' || n.mode === 'down' || n.mode === 'getup') continue;
+    const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz), dot = (dx * v.fx + dz * v.fz) / (d || 1);
+    if (d > 1.7 || dot < 0.5) continue;
+    const sc = d - dot * 0.4 + (n.role === 'thug' || n.role === 'thief' || n.odd === 'guard' ? -0.5 : n.role && n.mode === 'script' ? 1.2 : 0);
+    if (sc < bs) { bs = sc; best = n; }
+  }
+  if (best) onHit(best, hitNPC(L, best, 1, best.x - P.x, best.z - P.z));
+}
+function onHit(n, r) {
+  if (!r) return;
+  sfx.hit(r === 'down');
+  if (n.odd === 'guard') { if (r === 'down') log('警備員がよろめいて倒れた。…すぐに起き上がる。', 'odd'); return; }
+  if (r === 'down' && !n.role && !n.odd && Math.random() < 0.35) log(pick(['「うわっ!」', '「な、何するんだ!」', '「いってぇ…」', '「ちょっと!?」']));
+  if (r === 'down' && n.role === 'thug') {
+    log(pick(['「ぐはっ…覚えてろよ!」', '「くそっ…」', '「つ、強ぇ…」']));
+    if (Math.random() < 0.5) { dropCan(L, S, n.x, n.z); log('ポケットから缶が転がり出た。'); }
+  }
+}
+function interact() {
+  if (state !== 'play') return;
+  if (troubleInteract(L, P, api)) return;
+  if (nearestBoard()) { copyBoard(); return; }
+  if (nearestVending()) return;
+  const n = extortTarget(L, P, viewDir());
+  if (n) {
+    extort(L, n, P, api);
+    if (!n.odd && Math.random() < 0.25) { const lid = giveCan(S); if (lid) log(`ついでに ${itemName(S, lid)} も巻き上げた。`); }
+  }
+}
+function hurt(dmg, fx, fz, msg) {
+  if (P.invT > 0 || state !== 'play') return;
+  P.invT = 0.6; P.hurtT = 0.4;
+  S.water = clamp(S.water - dmg, 0, 100);
+  const dx = P.x - fx, dz = P.z - fz, d = Math.hypot(dx, dz) || 1;
+  P.kbx = dx / d * 4.5; P.kbz = dz / d * 4.5;
+  P.slideT = 0; P.mom *= 0.5;
+  sfx.hurt(); log(`${msg} (水分 -${dmg})`);
+}
+// 恐怖の警備員に捕まった
+function caught() {
+  const fine = Math.floor(S.yen / 2);
+  S.yen -= fine; S.water = clamp(S.water - 25, 0, 100); S.wanted = 1;
+  clearGuards(L);
+  sfx.alarm();
+  P.x = L.spawn.x; P.z = L.spawn.z; P.yaw = L.spawn.yaw; P.pitch = 0; P.lastX = undefined; resetBody();
+  setCard('確保', `罰金 ¥${fine} を没収され、駅の入口まで連れ戻された`);
+  setTimeout(() => log('「…次は、ないぞ」', 'odd'), 2300);
+  $('fade').style.opacity = 1; state = 'card'; stTimer = 0;
+}
+const api = { S, P, log, sfx, hurt, caught, view: { fx: 0, fz: -1 } };
+function drink() { if (state === 'play') drinkSelected({ S, P, L, log, sfx }); }
+
 // ===== 状態遷移 =====
 function setCard(title, sub) { $('cardTitle').textContent = title; $('cardSub').textContent = sub; }
 function startGame() {
   audioInit();
-  Object.assign(S, { floor: 1, water: 100, yen: 400, boost: 0, t: 0 });
+  Object.assign(S, { floor: 1, water: 100, yen: 400, boost: 0, t: 0, wanted: 0, pass: 0, gale: 0, slow: 0, stun: 0 });
+  newItemRun(S);
   ctx.clockMin = 24;
   enterFloor(1);
   $('screen').classList.add('hidden');
@@ -3887,7 +4818,7 @@ const ODD_LINES = [
 let oddT = 40;
 
 // ===== 更新 =====
-let exploreT = 0, guideT = 0;
+let exploreT = 0, guideT = 0, heartT = 0;
 function update(dt) {
   ctx.clockMin += dt / 10;
   if (state === 'card') {
@@ -3925,6 +4856,7 @@ function update(dt) {
   const view = { fx: -Math.sin(P.yaw), fz: -Math.cos(P.yaw) };
   const events = [];
   updateLevel(L, dt, ctx);
+  if (state === 'play') { api.view = view; updateTroubles(L, dt, P, api); }
   updateNPCs(L, dt, P, view, events);
   handleEvents(events);
   ambient(dt);
@@ -3932,10 +4864,10 @@ function update(dt) {
   if (state !== 'play') return;
 
   S.t += dt; upMsgT -= dt;
-  if (keys.ArrowLeft) P.yaw += 2.0 * dt;
-  if (keys.ArrowRight) P.yaw -= 2.0 * dt;
-  if (keys.ArrowUp) P.pitch = clamp(P.pitch + 1.4 * dt, -1.2, 1.2);
-  if (keys.ArrowDown) P.pitch = clamp(P.pitch - 1.4 * dt, -1.2, 1.2);
+  if (keys.ArrowLeft) P.yaw += 2.7 * dt;
+  if (keys.ArrowRight) P.yaw -= 2.7 * dt;
+  if (keys.ArrowUp) P.pitch = clamp(P.pitch + 1.9 * dt, -1.2, 1.2);
+  if (keys.ArrowDown) P.pitch = clamp(P.pitch - 1.9 * dt, -1.2, 1.2);
   let f = 0, s = 0;
   if (keys.KeyW) f += 1; if (keys.KeyS) f -= 1;
   if (keys.KeyD) s += 1; if (keys.KeyA) s -= 1;
@@ -3944,37 +4876,97 @@ function update(dt) {
   const sm = Math.hypot(stick.x, stick.y);
   if (!f && !s && sm > 0.15) { f = stick.y; s = stick.x; fast = sm > 0.7; }
   const moving = f || s;
-  if (moving) {
-    const len = Math.hypot(f, s); f /= len; s /= len;
-    const sp = (fast ? 6.0 : 3.5) * (S.boost > 0 ? 1.35 : 1) * (S.water <= 0 ? 0.55 : 1) * dt;
-    const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
-    move((-sy * f + cy * s) * sp, (-cy * f - sy * s) * sp);
-    const before = P.bob; P.bob += dt * (fast ? 13 : 10);
+  const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
+  let ix = 0, iz = 0;
+  if (moving) { const len = Math.hypot(f, s); f /= len; s /= len; ix = -sy * f + cy * s; iz = -cy * f - sy * s; }
+  const onWet = inWet(P.x, P.z);
+  // 助走: 前へ走り続けるほど速くなる(最大 +60%)。濡れた床の上だと早くたまる
+  if (moving && fast && f > 0.3 && !P.air && P.slideT <= 0) P.mom = Math.min(1, P.mom + dt * (onWet ? 0.7 : 0.32));
+  else if (!P.air && P.slideT <= 0) P.mom = Math.max(0, P.mom - dt * (moving ? 0.5 : 2.2));
+  if (S.gale > 0) P.mom = 1;
+  const mul = (S.boost > 0 ? 1.35 : 1) * (S.gale > 0 ? 1.25 : 1) * (S.slow > 0 ? 0.6 : 1) * (S.stun > 0 ? 0.45 : 1) * (S.water <= 0 ? 0.55 : 1);
+  const baseSp = (fast ? 6.0 * (1 + 0.6 * P.mom) : 3.5) * mul;
+  P.crouched = P.slideT > 0 || inLowBar(P.x, P.z);
+  let vx = ix * baseSp, vz = iz * baseSp;
+  if (P.slideT > 0) {
+    P.slideT -= onWet ? dt * 0.3 : dt;   // 濡れた床ではなかなか止まらない
+    const k = clamp(P.slideT / SLIDE_T, 0, 1), spd = P.slideV * (onWet ? 1 : 0.4 + 0.6 * k);
+    if (moving) { P.sdx += (ix - P.sdx) * dt * 2.5; P.sdz += (iz - P.sdz) * dt * 2.5; const l = Math.hypot(P.sdx, P.sdz) || 1; P.sdx /= l; P.sdz /= l; }
+    vx = P.sdx * spd; vz = P.sdz * spd;
+    if (P.slideT <= 0) P.slideCD = 0.15;
+  } else if (P.air) {
+    // 空中は勢いを保ったまま、向きだけ少し変えられる
+    if (moving) { const sp = Math.max(Math.hypot(P.avx, P.avz), 2.5), a = Math.min(1, dt * 2.2); P.avx += (ix * sp - P.avx) * a; P.avz += (iz * sp - P.avz) * a; }
+    vx = P.avx; vz = P.avz;
+  } else if (P.crouched) { const l = Math.hypot(vx, vz); if (l > 1.8) { vx *= 1.8 / l; vz *= 1.8 / l; } }
+  if (P.slideCD > 0) P.slideCD -= dt;
+  P.lastVx = vx; P.lastVz = vz; P.speed = Math.hypot(vx, vz);
+  vx += P.kbx; vz += P.kbz; const kd = Math.max(0, 1 - dt * 7); P.kbx *= kd; P.kbz *= kd;
+  if (vx || vz) move(vx * dt, vz * dt);
+  if (moving && !P.air && P.slideT <= 0) {
+    const before = P.bob; P.bob += dt * (fast ? 13 + P.mom * 4 : 10);
     if (Math.floor(before / Math.PI) !== Math.floor(P.bob / Math.PI)) sfx.step();
+  }
+  // 縦の動き(ジャンプ・落下・改札機の上)
+  const g0 = groundAt(P.x, P.z, P.jy);
+  if (P.air) {
+    P.vy -= GRAV * dt; P.jy += P.vy * dt;
+    if (P.vy <= 0 && P.jy <= g0) land(g0, moving && fast);
+  } else if (P.jy > g0 + 0.02) { P.air = true; P.vy = 0; P.dashJ = false; P.avx = P.lastVx; P.avz = P.lastVz; }
+  else P.jy = g0;
+  P.sinceLand += dt;
+  if (P.sinceLand > 0.6 && !P.air) P.hops = 0;
+  P.invT -= dt; P.hurtT -= dt; P.atkT -= dt; P.atkCD -= dt;
+  // 体当たり: スライディングと、ダッシュジャンプの飛び蹴り
+  for (const n of L.npcs) {
+    if (n.mode === 'gone' || n.mode === 'down' || n.mode === 'getup') continue;
+    const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz);
+    if (P.slideT > 0 && d < 0.75 && n.slideHit !== P.slideId) {
+      n.slideHit = P.slideId;
+      const r = hitNPC(L, n, 2, P.sdx + dx * 0.3, P.sdz + dz * 0.3, 4.5); onHit(n, r);
+      if (r === 'down') { P.mom = Math.min(1, P.mom + 0.15); P.slideT = Math.min(SLIDE_T, P.slideT + 0.12); }
+    } else if (P.air && P.dashJ && P.jy > 0.15 && d < 0.8 && n.jumpHit !== P.jumpId) {
+      n.jumpHit = P.jumpId;
+      onHit(n, hitNPC(L, n, 2, P.avx || dx, P.avz || dz, 5));
+    }
   }
   // エスカレーターに乗っている
   const wl = whereWell();
-  if (wl) {
+  if (wl && P.jy < 0.3) {
     const lo = wellLocal(wl, P.x, P.z);
     if (lo.v < -wl.wid / 2 + 1.3) move(wl.dir[0] * 0.75 * dt, wl.dir[1] * 0.75 * dt);
     if (lo.t > 0.86) { descWell = wl; doDescent(!wl.fake, null, true, { well: wl }); }
   }
-  // 人とぶつかったら少し押される
-  for (const n of L.npcs) {
-    if (n.mode === 'gone') continue;
+  // 人とぶつかったら少し押される(滑り込み中・空中は押されない)
+  if (P.slideT <= 0 && P.jy < 0.6) for (const n of L.npcs) {
+    if (n.mode === 'gone' || n.mode === 'down' || n.mode === 'getup') continue;
     const dx = P.x - n.x, dz = P.z - n.z, d = Math.hypot(dx, dz);
     if (d > 0 && d < 0.5) move(dx / d * (0.5 - d) * 0.5, dz / d * (0.5 - d) * 0.5);
   }
-  // 動く歩道
-  for (const wk of L.walkways) if (P.x > wk.x0 && P.x < wk.x0 + wk.w && P.z > wk.z0 && P.z < wk.z0 + wk.h) move(wk.dir[0] * wk.speed * dt, wk.dir[1] * wk.speed * dt);
+  // 動く歩道(流れに乗ると勢いもたまる)
+  for (const wk of L.walkways) if (P.x > wk.x0 && P.x < wk.x0 + wk.w && P.z > wk.z0 && P.z < wk.z0 + wk.h) {
+    move(wk.dir[0] * wk.speed * dt, wk.dir[1] * wk.speed * dt);
+    if (moving && ix * wk.dir[0] + iz * wk.dir[1] > 0.5) P.mom = Math.min(1, P.mom + dt * 0.4);
+  }
   // 改札
   if (P.lastX !== undefined) for (const gt of L.gates) {
     const a0 = gt.axis === 'x' ? P.lastX : P.lastZ, a1 = gt.axis === 'x' ? P.x : P.z, o = gt.axis === 'x' ? P.z : P.x;
     if ((a0 - gt.pos) * (a1 - gt.pos) < 0 && o > gt.lo - 1 && o < gt.hi + 1) {
+      if (P.air && P.dashJ && P.jy > 0.3) {
+        // ダッシュジャンプで飛び越えたらタダ(ただし駅員に見られると手配度が上がる)
+        if (!gt.paid) {
+          gt.paid = true;
+          log('ダッシュジャンプで改札を飛び越えた。運賃 ¥0!'); sfx.boost();
+          const seen = L.npcs.some((n) => n.lk.cap && n.odd !== 'guard' && n.mode !== 'gone' && n.mode !== 'down' && Math.hypot(n.x - P.x, n.z - P.z) < 8);
+          if (seen) { S.wanted = Math.min(5, S.wanted + 0.6); setTimeout(() => log('「ちょっと、お客さん!」…駅員に見られた。(手配度↑)'), 600); }
+        }
+        continue;
+      }
       sfx.gate(0.06);
       // その階で初めて通る改札は運賃を引く: 所持金の1/10(最小180円)。180円未満なら全額、0円でも通れる
       if (!gt.paid) {
         gt.paid = true;
+        if (S.pass > 0) { S.pass--; log(`ピッ。回数券で通った。(残り ${S.pass} 枚)`); continue; }
         const fare = S.yen < 180 ? S.yen : Math.max(180, Math.floor(S.yen / 10));
         S.yen -= fare;
         log(fare > 0 ? `ピッ。¥${fare} 引き落とされた。(残 ¥${S.yen})` : 'ピッ。残高 ¥0 のまま、ゲートは開いた。');
@@ -3988,6 +4980,8 @@ function update(dt) {
   S.water -= (moving ? (fast ? 0.1 : 0.07) : 0.04) * dt;
   S.water = clamp(S.water, 0, 100);
   S.boost = Math.max(0, S.boost - dt);
+  S.gale = Math.max(0, S.gale - dt); S.slow = Math.max(0, S.slow - dt); S.stun = Math.max(0, S.stun - dt);
+  S.wanted = Math.max(0, S.wanted - dt / 90);   // 手配度は時間でゆっくり下がる
   // 小銭
   for (let k = L.coins.length - 1; k >= 0; k--) {
     const c = L.coins[k];
@@ -4101,6 +5095,9 @@ function ambient(dt) {
     rum = Math.max(rum, Math.min(1, T.speed / 18) * near * nz);
   }
   rumbleGain.gain.setTargetAtTime(rum * 0.5, ac.currentTime, 0.2);
+  // 警備員が近いと心音
+  heartT -= dt;
+  if (state === 'play' && L.guardNear < 14 && heartT <= 0) { heartT = 0.45 + L.guardNear / 14 * 0.6; sfx.heart(0.09 * (1 - L.guardNear / 14) + 0.02); }
   humOscs.forEach((o, i) => o.frequency.setTargetAtTime([50, 50.6, 100.2][i] * (1 - L.A * 0.25), ac.currentTime, 0.5));
   // 深層の違和感
   if (state === 'play' && L.A > 0.3) {
@@ -4118,8 +5115,23 @@ function frame(now) {
   if (L) {
     const tgt = heightAt(L, P.x, P.z);
     P.y += (tgt - P.y) * Math.min(1, dt * 12);
-    camera.position.set(P.x, P.y + EYE + Math.sin(P.bob) * 0.03 + P.descY, P.z);
-    camera.rotation.set(P.pitch, P.yaw, 0);
+    P.crouchV += ((P.crouched ? 1 : 0) - P.crouchV) * Math.min(1, dt * 14);
+    P.roll += ((P.slideT > 0 ? 0.07 : 0) - P.roll) * Math.min(1, dt * 10);
+    camera.position.set(P.x, P.y + P.jy + EYE - P.crouchV * 0.85 + Math.sin(P.bob) * 0.03 + P.descY, P.z);
+    const shk = S.stun > 0 ? S.stun * 0.02 : 0;
+    camera.rotation.set(P.pitch + (Math.random() - 0.5) * shk, P.yaw + (Math.random() - 0.5) * shk, P.roll);
+    // 速いほど視野が広がる
+    const fov = 70 + clamp((P.speed - 6) / 7, 0, 1) * 14;
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
+    const sfxv = state === 'play' ? clamp((P.speed - 7) / 5, 0, 1) : 0;
+    $('speedfx').style.opacity = sfxv * 0.9; if (sfxv > 0) $('speedfx').style.transform = `rotate(${Math.random() * 6}deg) scale(1.2)`;
+    const fear = state === 'play' && L.guardNear < 14 ? (1 - L.guardNear / 14) * (0.35 + Math.sin(performance.now() / 160) * 0.12) : 0;
+    $('hurtfx').style.opacity = Math.max(P.hurtT > 0 ? P.hurtT / 0.4 : 0, fear);
+    // パンチ
+    fist.visible = P.atkT > 0;
+    if (fist.visible) { const t = 1 - P.atkT / 0.28, e = Math.sin(t * Math.PI); fist.position.set(0.24 - e * 0.14, -0.28 + e * 0.1, -0.32 - e * 0.3); }
+    comboT -= dt;
+    if (comboT > 0) $('combo').textContent = $('combo').dataset.flash;
   }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
