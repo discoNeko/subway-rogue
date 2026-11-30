@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>地下鉄ローグライク (mock)</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#eee;
+    font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+  canvas{display:block;touch-action:none}
+  body.is-touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  /* タッチ操作 */
+  #touch{position:fixed;inset:0;z-index:5;touch-action:none}
+  #stickZone{position:absolute;left:0;bottom:0;width:45%;height:65%}
+  #lookZone{position:absolute;right:0;top:0;width:55%;height:100%}
+  #stickBase{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);pointer-events:none;opacity:.55;
+    left:90px;bottom:auto;top:calc(100% - 110px)}
+  #stickBase.on{opacity:1}
+  #stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;
+    background:rgba(255,255,255,.55);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  #stickBase.dash #stickKnob{background:rgba(125,255,176,.75)}
+  #btnMap{position:absolute;right:14px;top:auto;bottom:calc(14px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.4);background:rgba(10,14,20,.7);color:#fff;font-size:14px;font-weight:700;z-index:7}
+  body.is-touch #prompt{pointer-events:auto;z-index:8}
+  body.is-touch #prompt div{padding:8px 10px;margin:4px 0;border-radius:6px;background:rgba(255,255,255,.1);border:1px solid #555}
+  body.is-touch #prompt div:active{background:rgba(255,213,74,.35)}
+  #screen .keys.touchkeys{display:none}
+  body.is-touch #screen .keys.pckeys{display:none}
+  body.is-touch #screen .keys.touchkeys{display:inline-grid}
+  .hidden{display:none!important}
+  #hud{position:fixed;left:16px;top:14px;width:230px;pointer-events:none;
+    background:rgba(10,14,20,.72);border-left:6px solid var(--line,#888);padding:10px 12px;border-radius:4px}
+  #floor{font-size:34px;font-weight:800;letter-spacing:.04em;line-height:1}
+  #floor small{font-size:13px;font-weight:500;opacity:.7;margin-left:6px}
+  #station{font-size:12px;opacity:.85;margin:4px 0 8px}
+  .bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+  .bar span{width:30px}
+  .bar div{flex:1;height:9px;background:#222;border-radius:5px;overflow:hidden}
+  .bar i{display:block;height:100%;width:100%;transition:width .15s}
+  #hpb{background:linear-gradient(90deg,#e04848,#ff8a6a)}
+  #wtb{background:linear-gradient(90deg,#2d8cff,#7fd3ff)}
+  #yen{font-size:20px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+  #boost{font-size:12px;color:#7dffb0;height:14px}
+  #map{position:fixed;right:16px;top:14px;width:200px;height:200px;background:rgba(5,8,12,.75);
+    border:1px solid #333;border-radius:4px;pointer-events:none;transition:all .2s}
+  #map.big{width:440px;height:440px}
+  #prompt{position:fixed;right:16px;bottom:90px;pointer-events:none;
+    background:rgba(8,10,14,.85);border:1px solid #444;border-radius:6px;padding:10px 16px;font-size:15px;
+    line-height:1.7;min-width:260px;text-align:left}
+  #prompt b{color:#ffd54a}
+  #prompt .so{opacity:.4;text-decoration:line-through}
+  #log{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);text-align:center;
+    pointer-events:none;font-size:15px;text-shadow:0 1px 3px #000}
+  #log div{transition:opacity 1s;margin-top:4px}
+  #log .ann{color:#ffd88a;font-size:14px}
+  #log .odd{color:#9aa39a;font-style:italic}
+  #cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#fff8;border-radius:50%;pointer-events:none}
+  #flash{position:fixed;inset:0;background:radial-gradient(transparent 45%,#000 110%);opacity:0;pointer-events:none}
+  #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;display:flex;
+    align-items:center;justify-content:center;flex-direction:column;text-align:center}
+  #fade h2{font-size:72px;margin:0;letter-spacing:.08em}
+  #fade p{font-size:18px;opacity:.8;margin:8px 0 0}
+  #screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(#141a22,#000 75%);text-align:center}
+  #screen .box{max-width:560px;padding:24px}
+  #screen h1{font-size:46px;margin:0 0 6px;letter-spacing:.06em}
+  #screen .sub{opacity:.75;line-height:1.8;margin-bottom:22px}
+  #screen .keys{display:inline-grid;grid-template-columns:auto auto;gap:4px 16px;text-align:left;
+    font-size:14px;opacity:.85;margin-bottom:24px}
+  #screen kbd{background:#2a2f38;border-radius:3px;padding:1px 6px;font-family:inherit}
+  #screen button{font-size:18px;padding:10px 34px;background:#ffd54a;color:#111;border:0;border-radius:4px;
+    font-weight:700;cursor:pointer}
+  #hud,#map,#prompt,#log,#mission{z-index:6}
+  #mission{position:fixed;left:50%;top:14px;transform:translateX(-50%);pointer-events:none;max-width:46vw;
+    background:rgba(10,14,20,.78);border-left:5px solid #ffd54a;border-radius:4px;padding:7px 14px;font-size:14px;line-height:1.45}
+  #mission b{color:#ffd54a;font-size:11px;letter-spacing:.1em;display:block}
+  #mission small{display:block;opacity:.7;font-size:11px}
+  @media (max-width: 900px), (max-height: 500px) {
+    #hud{left:calc(8px + env(safe-area-inset-left));top:8px;width:150px;padding:6px 8px;border-left-width:4px}
+    #floor{font-size:22px} #floor small{font-size:10px}
+    #station{font-size:10px;margin:2px 0 4px} .bar{font-size:10px} #yen{font-size:14px;margin-top:2px} #boost{font-size:10px}
+    #map{right:calc(8px + env(safe-area-inset-right));top:8px;width:110px;height:110px}
+    #mission{top:8px;font-size:11px;padding:4px 9px;max-width:calc(100vw - 300px)} #mission b{font-size:9px} #mission small{font-size:9px}
+    #map.big{width:86vmin;height:86vmin}
+    #prompt{right:90px;bottom:14px;font-size:13px;min-width:0;padding:6px 10px}
+    #log{bottom:auto;top:62%;font-size:12px;width:90%}
+    #fade h2{font-size:48px} #fade p{font-size:14px}
+    #screen h1{font-size:30px} #screen .sub{font-size:13px;margin-bottom:14px} #screen .keys{font-size:12px;margin-bottom:14px}
+    #screen .box{padding:14px}
+  }
+  @media (max-width: 620px) {
+    #mission{left:8px;right:8px;transform:none;top:auto;top:calc(96px + env(safe-area-inset-top));max-width:none}
+  }
+  .signline{height:6px;background:linear-gradient(90deg,#e60012,#f39700,#00a7db,#009944,#d7c447,#9b7cb6);
+    margin:0 auto 18px;width:220px;border-radius:3px}
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="hud" class="hidden">
+  <div id="floor">B1F<small>/ B10F</small></div>
+  <div id="station">—</div>
+  <div class="bar"><span>水分</span><div><i id="wtb"></i></div></div>
+  <div id="yen">¥300</div>
+  <div id="boost"></div>
+</div>
+<div id="mission" class="hidden"></div>
+<canvas id="map" class="hidden" width="440" height="440"></canvas>
+<div id="prompt" class="hidden"></div>
+<div id="log"></div>
+<div id="cross" class="hidden"></div>
+<div id="flash"></div>
+<div id="fade"><h2 id="cardTitle"></h2><p id="cardSub"></p></div>
+<div id="screen">
+  <div class="box">
+    <div class="signline"></div>
+    <h1>地下鉄ローグライク</h1>
+    <div class="sub">終電間際の地下鉄。改札を抜けたら、なぜか地上に戻れなくなった。<br>
+      噂では、最下層 <b>B10F</b> のホームから始発が出るらしい。<br>人の流れに混ざって、自販機で喉を潤しながら、下へ、下へ。</div>
+    <div class="keys pckeys">
+      <span><kbd>W A S D</kbd></span><span>移動</span>
+      <span><kbd>マウス</kbd> / <kbd>← →</kbd></span><span>視点(画面クリックでマウス固定)</span>
+      <span><kbd>Shift</kbd></span><span>押している間だけ歩く(普段は小走り)</span>
+      <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>自販機の前で購入</span>
+      <span><kbd>F</kbd></span><span>構内図の前で地図に書き写す</span>
+      <span><kbd>M</kbd></span><span>マップ拡大</span>
+    </div>
+    <div class="keys touchkeys">
+      <span><kbd>左下をドラッグ</kbd></span><span>移動(大きく倒すと小走り)</span>
+      <span><kbd>右側をドラッグ</kbd></span><span>視点</span>
+      <span><kbd>商品をタップ</kbd></span><span>自販機の前で購入</span>
+      <span><kbd>右下の表示をタップ</kbd></span><span>構内図の前で地図に書き写す</span>
+      <span><kbd>地図</kbd></span><span>マップ拡大(横持ち推奨)</span>
+    </div><br>
+    <button id="startBtn">改札を通る</button>
+  </div>
+</div>
+<div id="touch" class="hidden">
+  <div id="stickZone"></div>
+  <div id="lookZone"></div>
+  <div id="stickBase"><div id="stickKnob"></div></div>
+  <button id="btnMap">地図</button>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
